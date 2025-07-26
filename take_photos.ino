@@ -1,21 +1,101 @@
+
 #include "baidu.h"
 #include "camera.h"
+#include <WiFi.h>
 
+// 按钮引脚定义
+#define button_pwr D6
+#define button_signal D5
 
+// WiFi凭据定义
+const char* ssid = "SCF-XIAOMI";     // 请替换为您的WiFi名称
+const char* password = "scf888888"; // 请替换为您的WiFi密码
+
+// 按钮状态变量
+bool lastButtonState = HIGH;
+bool buttonPressed = false;
 
 void setup() {
   Serial.begin(115200);
   while(!Serial); // When the serial monitor is turned on, the program starts to execute
 
+  // 初始化WiFi连接
+  Serial.println("=== 开始WiFi连接 ===");
+  WiFi.begin(ssid, password);
+  
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(1000);
+    Serial.print(".");
+  }
+  
+  Serial.println("");
+  Serial.println("✅ WiFi连接成功!");
+  Serial.print("IP地址: ");
+  Serial.println(WiFi.localIP());
+
   // 初始化相机系统
   camerainit();
   
-  Serial.println("Photos will begin in one minute, please be ready.");
+  // 初始化语音系统
+  speechinit();
+  
+  // 初始化按钮引脚
+  pinMode(button_pwr, OUTPUT);
+  pinMode(button_signal, INPUT);
+  digitalWrite(button_pwr, HIGH);
+  Serial.printf("按钮引脚初始化完成: PWR=%d, SIGNAL=%d\r\n", button_pwr, button_signal);
+  
+  Serial.println("系统初始化完成，等待按钮按下...");
 }
 
 void loop() {
-  // 使用相机功能检测按钮并拍照
-  camera_use();
+  // 按钮检测逻辑
+  digitalWrite(button_pwr, HIGH);
+  bool currentButtonState = digitalRead(button_signal);
   
-  delay(50); // Small delay for debouncing
+  // 按钮防抖逻辑 - 检测按钮按下（从HIGH到LOW的转换）
+  if (lastButtonState == HIGH && currentButtonState == LOW && !buttonPressed) {
+    delay(50); // 防抖延时
+    
+    // 再次确认按钮状态
+    if (digitalRead(button_signal) == LOW) {
+      buttonPressed = true;
+      Serial.println("🔘 按钮被按下，开始拍照...");
+      
+      // 生成文件名
+      char filename[32];
+      sprintf(filename, "/image%d.jpg", imageCount);
+      
+      // 先拍照
+      if (camera_take_photo(filename)) {
+        Serial.println("✅ 拍照成功！等待1000ms后开始语音识别...");
+        
+        // 等待1000ms
+        delay(1000);
+        
+        // 检查WiFi连接状态
+        if (WiFi.status() == WL_CONNECTED) {
+          Serial.println("🎤 开始语音识别...");
+          String result = speech_use();
+          Serial.print("🗣️ 语音识别结果: ");
+          Serial.println(result);
+        } else {
+          Serial.println("❌ WiFi连接断开，无法进行语音识别");
+        }
+      } else {
+        Serial.println("❌ 拍照失败！");
+      }
+      
+      Serial.println("=== 操作完成，等待下次按钮按下 ===");
+    }
+  }
+  
+  // 按钮释放检测
+  if (lastButtonState == LOW && currentButtonState == HIGH && buttonPressed) {
+    buttonPressed = false;
+    Serial.println("🔘 按钮已释放");
+  }
+  
+  lastButtonState = currentButtonState;
+  delay(50); // 小延时用于防抖
 }

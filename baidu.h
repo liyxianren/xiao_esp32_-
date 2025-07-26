@@ -13,7 +13,7 @@ String speech_use();      // 语音采集及百度转文字函数
 
 // 全局变量声明
 extern const int buttonPin;
-extern const int ledPin;
+// ledPin 已移除，避免硬件冲突
 extern HTTPClient http_client;
 extern const char* ssid;
 extern const char* password;
