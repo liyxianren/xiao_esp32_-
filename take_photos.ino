@@ -1,6 +1,7 @@
 
 #include "baidu.h"
 #include "camera.h"
+#include "doubao.h"
 #include <WiFi.h>
 
 // 按钮引脚定义
@@ -39,6 +40,9 @@ void setup() {
   // 初始化语音系统
   speechinit();
   
+  // 初始化豆包API
+  doubao_init();
+  
   // 初始化按钮引脚
   pinMode(button_pwr, OUTPUT);
   pinMode(button_signal, INPUT);
@@ -50,6 +54,7 @@ void setup() {
   Serial.println("   1 - 录音保存WAV文件（直接模式）");
   Serial.println("   2 - 录音保存WAV文件（优化模式）");
   Serial.println("   4 - 语音识别（使用16kHz PCM直传）");
+  Serial.println("   5 - 豆包图片分析测试（使用最新拍摄的图片）");
 }
 
 void loop() {
@@ -70,6 +75,19 @@ void loop() {
         Serial.println(result);
       } else {
         Serial.println("❌ WiFi连接断开，无法进行语音识别");
+      }
+    } else if (input == '5') {
+      Serial.println("🤖 检测到串口输入5，开始豆包图片分析测试...");
+      if (WiFi.status() == WL_CONNECTED) {
+        // 使用最新拍摄的图片进行测试
+        char testFilename[32];
+        sprintf(testFilename, "/image%d.jpg", imageCount - 1 > 0 ? imageCount - 1 : 1);
+        String testQuestion = "请详细描述这张图片中的内容，包括物体、人物、场景等。";
+        String analysisResult = doubao_analyze_image(testFilename, testQuestion);
+        Serial.print("🤖 豆包分析结果: ");
+        Serial.println(analysisResult);
+      } else {
+        Serial.println("❌ WiFi连接断开，无法进行图片分析");
       }
     }
   }
@@ -101,11 +119,21 @@ void loop() {
         // 检查WiFi连接状态
         if (WiFi.status() == WL_CONNECTED) {
           Serial.println("🎤 开始语音识别...");
-          String result = speech_use();
+          String speechResult = speech_use();
           Serial.print("🗣️ 语音识别结果: ");
-          Serial.println(result);
+          Serial.println(speechResult);
+          
+          // 如果语音识别成功，使用豆包API分析图片
+          if (speechResult.length() > 0 && speechResult != "识别失败" && speechResult != "WiFi未连接" && speechResult != "音频质量不足") {
+            Serial.println("🤖 开始豆包图片分析...");
+            String analysisResult = doubao_analyze_image(filename, speechResult);
+            Serial.print("🤖 豆包分析结果: ");
+            Serial.println(analysisResult);
+          } else {
+            Serial.println("❌ 语音识别失败，跳过图片分析");
+          }
         } else {
-          Serial.println("❌ WiFi连接断开，无法进行语音识别");
+          Serial.println("❌ WiFi连接断开，无法进行语音识别和图片分析");
         }
       } else {
         Serial.println("❌ 拍照失败！");

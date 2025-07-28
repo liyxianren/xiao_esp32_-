@@ -38,11 +38,12 @@ static uint16_t adc_data[AUDIO_DATA_LEN];  // 5秒@16kHz音频数据缓冲区
 
 // 优化的I2S采集函数（使用ESP-IDF I2S驱动）
 void optimized_i2s_collect() {
-  Serial.println("🔧 使用ESP-IDF I2S采集方式...");
+  // 使用ESP-IDF I2S采集方式
   
   // 检查内存状况
-  Serial.printf("💾 可用内存: %d 字节\n", ESP.getFreeHeap());
-  Serial.printf("💾 需要内存: %d 字节 (用于%d个样本)\n", data_len * 2, data_len);
+  if (ESP.getFreeHeap() < data_len * 2 + 10000) {
+    Serial.println("⚠️ 内存不足，可能影响音频采集");
+  }
   
   memset(adc_data, 0, sizeof(adc_data));
   
@@ -73,8 +74,8 @@ void optimized_i2s_collect() {
       
       // 显示进度（每20%显示一次）
       int progress = (samples_collected * 100) / data_len;
-      if(progress >= last_progress + 20) {
-        Serial.printf("📊 录音进度: %d%% (%d/%d样本)\n", progress, samples_collected, data_len);
+      if(progress >= last_progress + 50) {
+        Serial.printf("录音进度: %d%%\n", progress);
         last_progress = progress;
       }
     }
@@ -82,7 +83,7 @@ void optimized_i2s_collect() {
     yield(); // 喂狗，防止看门狗重启
   }
   
-  Serial.printf("🔧 ESP-IDF采集完成，共采集 %d 个样本\n", samples_collected);
+  // ESP-IDF采集完成
 }
 
 
@@ -133,8 +134,7 @@ void speechinit() {
   delay(100);
   
   Serial.println("✅ ESP-IDF I2S驱动初始化完成");
-  Serial.printf("📊 音频配置: %dHz, %d秒, %d样本\n", 
-                AUDIO_SAMPLE_RATE, AUDIO_RECORD_TIME, AUDIO_DATA_LEN);
+  // 音频配置: 16kHz, 2秒
 }
 
 
@@ -143,7 +143,7 @@ void speechinit() {
 static void preprocessAudio(size_t samples) {
   if (samples == 0) return;
   
-  Serial.println("🔧 开始音频预处理...");
+  // 开始音频预处理
   
   // 计算DC偏移
   long long sum = 0;
@@ -197,7 +197,7 @@ String speech_use() {
   preprocessAudio(samples_collected);
   
   // 保存WAV文件以供测试（可以听到发送给百度的音频质量）
-  Serial.println("💾 保存音频文件用于质量验证...");
+  // 保存音频文件用于质量验证
   save_wav_file("SPEECH_TEST");
   
   // 发送到百度API进行识别
@@ -220,7 +220,7 @@ String speech_use() {
   http_client.addHeader("Content-Type", "audio/pcm;rate=16000");
   http_client.addHeader("Accept", "application/json");
   
-  Serial.printf("📤 发送 %d 字节PCM音频数据...\n", audio_bytes);
+  // 发送PCM音频数据
   
   // 直接发送音频数据
   int httpCode = http_client.POST((uint8_t*)adc_data, audio_bytes);
@@ -231,7 +231,7 @@ String speech_use() {
   
   if (httpCode == HTTP_CODE_OK || httpCode == 200) {
     String response = http_client.getString();
-    Serial.printf("📨 百度API响应: %s\n", response.c_str());
+    // 处理百度API响应
     
     // 解析JSON响应
     DynamicJsonDocument jsonDoc(1024);
@@ -292,7 +292,7 @@ void save_wav_file(const char* mode) {
   Serial.println("🎤 开始保存WAV文件...");
 
   // 直接使用原始16kHz数据，无需重采样
-  Serial.printf("📊 使用原始数据: %d样本 @ 16000Hz\n", data_len);
+  // 使用原始数据
 
   // 生成唯一的文件名
   static int recordingCount = 1;
@@ -377,7 +377,7 @@ void start_recording_to_wav() {
   optimized_i2s_collect();
   size_t samples_collected = data_len;
   
-  Serial.printf("📊 采集了 %d 个样本\n", samples_collected);
+  // 音频采集完成
   
   // 检查数据是否有效（检查前几个样本）
   Serial.print("📈 直接采集前10个样本: ");

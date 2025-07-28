@@ -108,66 +108,31 @@ bool camera_take_photo(const char* fileName) {
   Serial.println("✅ 相机重新初始化成功");
   delay(200);
   
-  // 拍摄照片（与官方demo完全一致的逻辑）
-  Serial.println("正在获取摄像头帧缓冲区...");
+  // 拍摄照片
   camera_fb_t *fb = esp_camera_fb_get();
   if (!fb) {
     Serial.println("❌ 获取摄像头帧缓冲区失败");
-    
-    // 显示失败后的详细状态
-    Serial.println("失败后诊断信息:");
-    Serial.printf("  - 当前堆内存: %d 字节\r\n", ESP.getFreeHeap());
-    Serial.printf("  - 当前PSRAM: %d 字节\r\n", psramFound() ? ESP.getFreePsram() : 0);
-    
-    // 检查传感器是否仍然可用
-    sensor_t * s2 = esp_camera_sensor_get();
-    Serial.printf("  - 传感器状态: %s\r\n", s2 ? "正常" : "异常");
-    
-    Serial.println("可能原因:");
-    Serial.println("  1. 相机硬件故障或连接问题");
-    Serial.println("  2. 帧缓冲区被其他进程占用");
-    Serial.println("  3. 内存不足或碎片化");
-    Serial.println("  4. 相机配置与硬件不匹配");
-    Serial.println("  5. I2S或其他外设冲突");
-    
-    // 使用定时器中断方式，I2S系统保持运行
-    Serial.println("✅ 语音系统保持运行（定时器中断模式）");
-    
     return false;
   }
   
-  Serial.println("✅ 成功获取摄像头帧缓冲区");
-  Serial.printf("帧缓冲区信息:\r\n");
-  Serial.printf("  - 图像大小: %d 字节\r\n", fb->len);
-  Serial.printf("  - 图像宽度: %d 像素\r\n", fb->width);
-  Serial.printf("  - 图像高度: %d 像素\r\n", fb->height);
-  Serial.printf("  - 像素格式: %d\r\n", fb->format);
-  
   // 将照片保存到文件
-  Serial.printf("正在保存到文件: %s\r\n", fileName);
   writeFile(SD, fileName, fb->buf, fb->len);
   
   // 释放图像缓冲区
   esp_camera_fb_return(fb);
-  Serial.println("✅ 图像缓冲区已释放");
 
   Serial.println("✅ 照片已保存到文件");
-  
-  // 使用定时器中断方式，I2S系统保持运行
-  Serial.println("✅ 语音系统保持运行（定时器中断模式）");
-  
-  Serial.println("=== 拍照调试信息结束 ===");
   return true;
 }
 
 // 相机初始化函数
 void camerainit() {
-  Serial.println("=== 开始相机初始化 ===");
+  Serial.println("开始相机初始化...");
   
-  
-  // 显示内存状态
-  Serial.printf("初始化前 - 空闲堆内存: %d 字节\r\n", ESP.getFreeHeap());
-  Serial.printf("初始化前 - 最大可分配块: %d 字节\r\n", ESP.getMaxAllocHeap());
+  // 检查内存状态
+  if (ESP.getFreeHeap() < 100000) {
+    Serial.println("⚠️ 内存不足，可能影响相机初始化");
+  }
   
   // 相机配置
   camera_config_t config;
@@ -197,23 +162,18 @@ void camerainit() {
   config.jpeg_quality = 12;
   config.fb_count = 1;
   
-  Serial.println("相机配置设置完成");
-  
-  // 与官方demo完全一致的配置逻辑
+  // 根据PSRAM配置相机参数
   if(config.pixel_format == PIXFORMAT_JPEG){
     if(psramFound()){
       config.jpeg_quality = 10;
       config.fb_count = 2;
-      config.grab_mode = CAMERA_GRAB_LATEST;  // 恢复官方demo设置
-      Serial.println("检测到PSRAM，使用官方demo配置（GRAB_LATEST模式）");
-      Serial.printf("PSRAM配置: jpeg_quality=%d, fb_count=%d, grab_mode=GRAB_LATEST\r\n", 
-                    config.jpeg_quality, config.fb_count);
+      config.grab_mode = CAMERA_GRAB_LATEST;
+      Serial.println("检测到PSRAM，使用高质量配置");
     } else {
       // 当PSRAM不可用时限制帧大小
       config.frame_size = FRAMESIZE_SVGA;
       config.fb_location = CAMERA_FB_IN_DRAM;
       Serial.println("未检测到PSRAM，使用标准配置");
-      Serial.printf("标准配置: frame_size=SVGA, fb_location=DRAM\r\n");
     }
   } else {
     // 人脸检测/识别的最佳选项
@@ -221,24 +181,9 @@ void camerainit() {
 #if CONFIG_IDF_TARGET_ESP32S3
     config.fb_count = 2;
 #endif
-    Serial.println("使用人脸检测优化配置");
   }
   
-  // 显示最终配置信息
-  Serial.println("=== 最终相机配置 ===");
-  Serial.printf("frame_size: %d\r\n", config.frame_size);
-  Serial.printf("pixel_format: %d (JPEG=%d)\r\n", config.pixel_format, PIXFORMAT_JPEG);
-  Serial.printf("grab_mode: %d (WHEN_EMPTY=%d, LATEST=%d)\r\n", 
-                config.grab_mode, CAMERA_GRAB_WHEN_EMPTY, CAMERA_GRAB_LATEST);
-  Serial.printf("fb_location: %d (PSRAM=%d, DRAM=%d)\r\n", 
-                config.fb_location, CAMERA_FB_IN_PSRAM, CAMERA_FB_IN_DRAM);
-  Serial.printf("jpeg_quality: %d\r\n", config.jpeg_quality);
-  Serial.printf("fb_count: %d\r\n", config.fb_count);
-  Serial.printf("xclk_freq_hz: %d\r\n", config.xclk_freq_hz);
-  Serial.println("=====================");
-
   // 相机初始化
-  Serial.println("开始初始化相机...");
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
     Serial.printf("❌ 相机初始化失败，错误代码: 0x%x\r\n", err);
@@ -250,7 +195,6 @@ void camerainit() {
   Serial.println("✅ 相机初始化成功");
 
   // 初始化SD卡
-  Serial.println("开始初始化SD卡...");
   if(!SD.begin(21)){  // 使用引脚21作为SD卡片选引脚
     Serial.println("❌ SD卡挂载失败");
     sd_sign = false;
@@ -281,7 +225,6 @@ void camerainit() {
   Serial.println("✅ SD卡初始化成功");
 
 
-  Serial.printf("初始化后 - 空闲堆内存: %d 字节\r\n", ESP.getFreeHeap());
-  Serial.println("=== 相机初始化完成 ===");
+  Serial.println("✅ 相机和SD卡初始化完成");
 }
 
