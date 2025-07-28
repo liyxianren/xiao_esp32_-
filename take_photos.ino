@@ -2,6 +2,7 @@
 #include "baidu.h"
 #include "camera.h"
 #include "doubao.h"
+#include "async_manager.h"
 #include <WiFi.h>
 #include "FS.h"
 #include "SD.h"
@@ -17,6 +18,16 @@ const char* password = "scf888888"; // 请替换为您的WiFi密码
 // 按钮状态变量
 bool lastButtonState = HIGH;
 bool buttonPressed = false;
+
+// 异步任务ID跟踪
+int currentPhotoTaskId = -1;
+int currentSpeechTaskId = -1;
+int currentDoubaoTaskId = -1;
+
+// 并发处理状态
+bool concurrentMode = true;  // 启用并发模式
+String lastSpeechResult = "";
+String lastPhotoFilename = "";
 
 void setup() {
   Serial.begin(115200);
@@ -45,6 +56,12 @@ void setup() {
   // 初始化豆包API
   doubao_init();
   
+  // 初始化异步管理器
+  if (!asyncManager.init()) {
+    Serial.println("❌ 异步管理器初始化失败");
+    while(1) { delay(1000); }
+  }
+  
   // 初始化按钮引脚
   pinMode(button_pwr, OUTPUT);
   pinMode(button_signal, INPUT);
@@ -58,6 +75,11 @@ void setup() {
   Serial.println("   3 - 照片测试模式（查看拍摄的照片信息）");
   Serial.println("   4 - 语音识别（使用16kHz PCM直传）");
   Serial.println("   5 - 豆包图片分析测试（使用最新拍摄的图片）");
+  Serial.println("   6 - 异步拍照测试");
+  Serial.println("   7 - 异步语音识别测试");
+  Serial.println("   8 - 异步豆包分析测试");
+  Serial.println("   9 - 查看异步管理器状态");
+  Serial.println("   c - 切换并发模式 (当前: " + String(concurrentMode ? "开启" : "关闭") + ")");
 }
 
 void loop() {
@@ -95,6 +117,48 @@ void loop() {
       } else {
         Serial.println("❌ WiFi连接断开，无法进行图片分析");
       }
+    } else if (input == '6') {
+      Serial.println("📷 检测到串口输入6，开始异步拍照测试...");
+      char filename[32];
+      sprintf(filename, "/async_image%d.jpg", imageCount);
+      if (async_take_photo(filename)) {
+        Serial.println("✅ 异步拍照任务已提交");
+      } else {
+        Serial.println("❌ 异步拍照任务提交失败");
+      }
+    } else if (input == '7') {
+      Serial.println("🎤 检测到串口输入7，开始异步语音识别测试...");
+      if (WiFi.status() == WL_CONNECTED) {
+        int taskId = async_speech_recognition();
+        if (taskId > 0) {
+          Serial.printf("🗣️ 异步语音识别任务已提交 (ID: %d)\n", taskId);
+        } else {
+          Serial.println("❌ 异步语音识别任务提交失败");
+        }
+      } else {
+        Serial.println("❌ WiFi连接断开，无法进行语音识别");
+      }
+    } else if (input == '8') {
+      Serial.println("🤖 检测到串口输入8，开始异步豆包分析测试...");
+      if (WiFi.status() == WL_CONNECTED) {
+        char testFilename[32];
+        sprintf(testFilename, "/image%d.jpg", imageCount - 1 > 0 ? imageCount - 1 : 1);
+        String testQuestion = "请详细描述这张图片中的内容，包括物体、人物、场景等。";
+        int taskId = async_doubao_analysis(testFilename, testQuestion);
+        if (taskId > 0) {
+          Serial.printf("🤖 异步豆包分析任务已提交 (ID: %d)\n", taskId);
+        } else {
+          Serial.println("❌ 异步豆包分析任务提交失败");
+        }
+      } else {
+        Serial.println("❌ WiFi连接断开，无法进行图片分析");
+      }
+    } else if (input == '9') {
+      Serial.println("📊 检测到串口输入9，查看异步管理器状态...");
+      asyncManager.printStatus();
+    } else if (input == 'c' || input == 'C') {
+      concurrentMode = !concurrentMode;
+      Serial.println("🔄 并发模式已切换为: " + String(concurrentMode ? "开启" : "关闭"));
     }
   }
   
@@ -109,43 +173,71 @@ void loop() {
     // 再次确认按钮状态
     if (digitalRead(button_signal) == LOW) {
       buttonPressed = true;
-      Serial.println("🔘 按钮被按下，开始拍照...");
+      Serial.println("🔘 按钮被按下，开始处理...");
       
       // 生成文件名
       char filename[32];
       sprintf(filename, "/image%d.jpg", imageCount);
+      lastPhotoFilename = String(filename);
       
-      // 先拍照
-      if (camera_take_photo(filename)) {
-        Serial.println("✅ 拍照成功！开始语音识别...");
+      if (concurrentMode) {
+        // 并发模式：同时启动拍照和语音识别
+        Serial.println("🚀 并发模式：同时启动拍照和语音识别...");
         
-        // 减少等待时间
-        delay(500);
+        // 启动异步拍照
+        currentPhotoTaskId = asyncManager.addTask(TASK_PHOTO, filename);
+        if (currentPhotoTaskId > 0) {
+          Serial.printf("📷 拍照任务已提交 (ID: %d)\n", currentPhotoTaskId);
+        }
         
         // 检查WiFi连接状态
         if (WiFi.status() == WL_CONNECTED) {
-          Serial.println("🎤 开始语音识别...");
-          String speechResult = speech_use();
-          Serial.print("🗣️ 语音识别结果: ");
-          Serial.println(speechResult);
-          
-          // 如果语音识别成功，使用豆包API分析图片
-          if (speechResult.length() > 0 && speechResult != "识别失败" && speechResult != "WiFi未连接" && speechResult != "音频质量不足") {
-            Serial.println("🤖 开始豆包图片分析...");
-            String analysisResult = doubao_analyze_image(filename, speechResult);
-            Serial.print("🤖 豆包分析结果: ");
-            Serial.println(analysisResult);
-          } else {
-            Serial.println("❌ 语音识别失败，跳过图片分析");
+          // 启动异步语音识别
+          currentSpeechTaskId = asyncManager.addTask(TASK_SPEECH);
+          if (currentSpeechTaskId > 0) {
+            Serial.printf("🎤 语音识别任务已提交 (ID: %d)\n", currentSpeechTaskId);
           }
         } else {
-          Serial.println("❌ WiFi连接断开，无法进行语音识别和图片分析");
+          Serial.println("❌ WiFi连接断开，跳过语音识别");
         }
+        
+        Serial.println("⏳ 任务已提交，将在后台并发执行...");
       } else {
-        Serial.println("❌ 拍照失败！");
+        // 传统串行模式
+        Serial.println("🔄 串行模式：按顺序执行拍照、语音识别和图片分析...");
+        
+        // 先拍照
+        if (camera_take_photo(filename)) {
+          Serial.println("✅ 拍照成功！开始语音识别...");
+          
+          // 减少等待时间
+          delay(500);
+          
+          // 检查WiFi连接状态
+          if (WiFi.status() == WL_CONNECTED) {
+            Serial.println("🎤 开始语音识别...");
+            String speechResult = speech_use();
+            Serial.print("🗣️ 语音识别结果: ");
+            Serial.println(speechResult);
+            
+            // 如果语音识别成功，使用豆包API分析图片
+            if (speechResult.length() > 0 && speechResult != "识别失败" && speechResult != "WiFi未连接" && speechResult != "音频质量不足") {
+              Serial.println("🤖 开始豆包图片分析...");
+              String analysisResult = doubao_analyze_image(filename, speechResult);
+              Serial.print("🤖 豆包分析结果: ");
+              Serial.println(analysisResult);
+            } else {
+              Serial.println("❌ 语音识别失败，跳过图片分析");
+            }
+          } else {
+            Serial.println("❌ WiFi连接断开，无法进行语音识别和图片分析");
+          }
+        } else {
+          Serial.println("❌ 拍照失败！");
+        }
+        
+        Serial.println("=== 操作完成，等待下次按钮按下 ===");
       }
-      
-      Serial.println("=== 操作完成，等待下次按钮按下 ===");
     }
   }
   
@@ -156,7 +248,60 @@ void loop() {
   }
   
   lastButtonState = currentButtonState;
-  delay(20); // 减少循环延时
+  
+  // 并发模式下的任务状态监控
+  if (concurrentMode) {
+    bool photoCompleted = false;
+    bool speechCompleted = false;
+    
+    // 检查拍照任务状态
+    if (currentPhotoTaskId > 0 && asyncManager.isTaskCompleted(currentPhotoTaskId)) {
+      String photoResult = asyncManager.getTaskResult(currentPhotoTaskId);
+      if (photoResult == "拍照成功") {
+        Serial.printf("✅ 拍照任务完成 (ID: %d)\n", currentPhotoTaskId);
+        photoCompleted = true;
+      } else {
+        Serial.printf("❌ 拍照任务失败 (ID: %d): %s\n", currentPhotoTaskId, photoResult.c_str());
+      }
+      currentPhotoTaskId = 0; // 重置任务ID
+    }
+    
+    // 检查语音识别任务状态
+    if (currentSpeechTaskId > 0 && asyncManager.isTaskCompleted(currentSpeechTaskId)) {
+      String speechResult = asyncManager.getTaskResult(currentSpeechTaskId);
+      if (speechResult.length() > 0 && speechResult != "识别失败" && speechResult != "WiFi未连接" && speechResult != "音频质量不足") {
+        Serial.printf("✅ 语音识别任务完成 (ID: %d): %s\n", currentSpeechTaskId, speechResult.c_str());
+        lastSpeechResult = speechResult;
+        speechCompleted = true;
+      } else {
+        Serial.printf("❌ 语音识别任务失败 (ID: %d): %s\n", currentSpeechTaskId, speechResult.c_str());
+      }
+      currentSpeechTaskId = 0; // 重置任务ID
+    }
+    
+    // 如果拍照和语音识别都完成且成功，自动启动豆包分析
+    if (photoCompleted && speechCompleted && lastPhotoFilename.length() > 0 && lastSpeechResult.length() > 0) {
+      Serial.println("🤖 拍照和语音识别都已完成，自动启动豆包图片分析...");
+      currentDoubaoTaskId = asyncManager.addTask(TASK_DOUBAO, lastPhotoFilename.c_str(), lastSpeechResult.c_str());
+      if (currentDoubaoTaskId > 0) {
+        Serial.printf("🤖 豆包分析任务已提交 (ID: %d)\n", currentDoubaoTaskId);
+      }
+      // 清空缓存的结果
+      lastPhotoFilename = "";
+      lastSpeechResult = "";
+    }
+    
+    // 检查豆包分析任务状态
+    if (currentDoubaoTaskId > 0 && asyncManager.isTaskCompleted(currentDoubaoTaskId)) {
+      String doubaoResult = asyncManager.getTaskResult(currentDoubaoTaskId);
+      Serial.printf("🤖 豆包分析任务完成 (ID: %d): %s\n", currentDoubaoTaskId, doubaoResult.c_str());
+      currentDoubaoTaskId = 0; // 重置任务ID
+      Serial.println("=== 并发处理完成，等待下次按钮按下 ===");
+    }
+  }
+  
+  // 循环延时
+  delay(20);
 }
 
 // 照片测试模式函数
