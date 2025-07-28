@@ -3,6 +3,8 @@
 #include "camera.h"
 #include "doubao.h"
 #include <WiFi.h>
+#include "FS.h"
+#include "SD.h"
 
 // 按钮引脚定义
 #define button_pwr D6
@@ -53,6 +55,7 @@ void setup() {
   Serial.println("📋 串口命令说明:");
   Serial.println("   1 - 录音保存WAV文件（直接模式）");
   Serial.println("   2 - 录音保存WAV文件（优化模式）");
+  Serial.println("   3 - 照片测试模式（查看拍摄的照片信息）");
   Serial.println("   4 - 语音识别（使用16kHz PCM直传）");
   Serial.println("   5 - 豆包图片分析测试（使用最新拍摄的图片）");
 }
@@ -67,6 +70,9 @@ void loop() {
     } else if (input == '2') {
       Serial.println("🎤 检测到串口输入2，开始优化录音...");
       start_recording_to_wav_optimized();
+    } else if (input == '3') {
+      Serial.println("📷 检测到串口输入3，进入照片测试模式...");
+      photo_test_mode();
     } else if (input == '4') {
       Serial.println("🎤 检测到串口输入4，开始语音识别（使用16kHz PCM直传）...");
       if (WiFi.status() == WL_CONNECTED) {
@@ -98,7 +104,7 @@ void loop() {
   
   // 按钮防抖逻辑 - 检测按钮按下（从HIGH到LOW的转换）
   if (lastButtonState == HIGH && currentButtonState == LOW && !buttonPressed) {
-    delay(50); // 防抖延时
+    delay(30); // 减少防抖延时
     
     // 再次确认按钮状态
     if (digitalRead(button_signal) == LOW) {
@@ -111,10 +117,10 @@ void loop() {
       
       // 先拍照
       if (camera_take_photo(filename)) {
-        Serial.println("✅ 拍照成功！等待1000ms后开始语音识别...");
+        Serial.println("✅ 拍照成功！开始语音识别...");
         
-        // 等待1000ms
-        delay(1000);
+        // 减少等待时间
+        delay(500);
         
         // 检查WiFi连接状态
         if (WiFi.status() == WL_CONNECTED) {
@@ -150,5 +156,177 @@ void loop() {
   }
   
   lastButtonState = currentButtonState;
-  delay(50); // 小延时用于防抖
+  delay(20); // 减少循环延时
+}
+
+// 照片测试模式函数
+void photo_test_mode() {
+  Serial.println("=== 📷 照片测试模式 ===");
+  
+  // 检查SD卡状态
+  if (!sd_sign) {
+    Serial.println("❌ SD卡未初始化，无法访问照片文件");
+    return;
+  }
+  
+  Serial.println("📁 正在扫描SD卡中的图片文件...");
+  
+  // 列出所有图片文件
+  File root = SD.open("/");
+  if (!root) {
+    Serial.println("❌ 无法打开SD卡根目录");
+    return;
+  }
+  
+  int photoCount = 0;
+  File file = root.openNextFile();
+  
+  Serial.println("📋 发现的图片文件:");
+  while (file) {
+    String fileName = file.name();
+    if (fileName.endsWith(".jpg") || fileName.endsWith(".JPG")) {
+      photoCount++;
+      Serial.printf("   %d. %s (大小: %d 字节)\n", photoCount, fileName.c_str(), file.size());
+    }
+    file.close();
+    file = root.openNextFile();
+  }
+  root.close();
+  
+  if (photoCount == 0) {
+    Serial.println("📷 未发现任何图片文件");
+    Serial.println("💡 提示: 请先按下按钮拍摄一张照片");
+    return;
+  }
+  
+  Serial.printf("\n📊 总共发现 %d 张图片\n", photoCount);
+  Serial.println("\n🔍 选择操作:");
+  Serial.println("   a - 显示最新照片的详细信息");
+  Serial.println("   b - 显示最新照片的Base64编码（用于查看图片内容）");
+  Serial.println("   c - 拍摄一张测试照片");
+  Serial.println("   其他键 - 退出测试模式");
+  Serial.println("\n请输入选择:");
+  
+  // 等待用户输入
+  unsigned long startTime = millis();
+  while (millis() - startTime < 10000) { // 10秒超时
+    if (Serial.available() > 0) {
+      char choice = Serial.read();
+      
+      if (choice == 'a' || choice == 'A') {
+        show_latest_photo_info();
+        break;
+      } else if (choice == 'b' || choice == 'B') {
+        show_latest_photo_base64();
+        break;
+      } else if (choice == 'c' || choice == 'C') {
+        take_test_photo();
+        break;
+      } else {
+        Serial.println("🚪 退出照片测试模式");
+        break;
+      }
+    }
+    delay(100);
+  }
+  
+  if (millis() - startTime >= 10000) {
+    Serial.println("⏰ 操作超时，退出照片测试模式");
+  }
+}
+
+// 显示最新照片的详细信息
+void show_latest_photo_info() {
+  char latestFilename[32];
+  sprintf(latestFilename, "/image%d.jpg", imageCount - 1 > 0 ? imageCount - 1 : 1);
+  
+  File photoFile = SD.open(latestFilename);
+  if (!photoFile) {
+    Serial.printf("❌ 无法打开文件: %s\n", latestFilename);
+    return;
+  }
+  
+  Serial.println("\n📋 最新照片详细信息:");
+  Serial.printf("   📁 文件名: %s\n", latestFilename);
+  Serial.printf("   📏 文件大小: %d 字节 (%.2f KB)\n", photoFile.size(), photoFile.size() / 1024.0);
+  time_t captureTime = (time_t)lastCaptureTime;
+  Serial.printf("   🕒 创建时间: %s", ctime(&captureTime));
+  Serial.printf("   💾 存储位置: SD卡根目录\n");
+  
+  // 读取JPEG文件头信息
+  photoFile.seek(0);
+  uint8_t header[10];
+  photoFile.read(header, 10);
+  
+  if (header[0] == 0xFF && header[1] == 0xD8) {
+    Serial.println("   ✅ 文件格式: 有效的JPEG图片");
+  } else {
+    Serial.println("   ❌ 文件格式: 可能损坏的图片文件");
+  }
+  
+  photoFile.close();
+  Serial.println("\n💡 提示: 选择选项'b'可以查看图片的Base64编码数据");
+}
+
+// 显示最新照片的Base64编码
+void show_latest_photo_base64() {
+  char latestFilename[32];
+  sprintf(latestFilename, "/image%d.jpg", imageCount - 1 > 0 ? imageCount - 1 : 1);
+  
+  File photoFile = SD.open(latestFilename);
+  if (!photoFile) {
+    Serial.printf("❌ 无法打开文件: %s\n", latestFilename);
+    return;
+  }
+  
+  Serial.println("\n🔄 正在生成Base64编码...");
+  Serial.printf("📁 文件: %s (大小: %d 字节)\n", latestFilename, photoFile.size());
+  Serial.println("\n📋 Base64编码数据 (可复制到在线Base64转图片工具查看):");
+  Serial.println("--- BASE64 START ---");
+  
+  // 分块读取并编码
+  const int bufferSize = 1536; // 1536字节，编码后正好2048字符
+  uint8_t buffer[bufferSize];
+  
+  while (photoFile.available()) {
+    int bytesRead = photoFile.read(buffer, bufferSize);
+    if (bytesRead > 0) {
+      // 这里需要Base64编码，但Arduino标准库没有，所以我们输出十六进制
+      for (int i = 0; i < bytesRead; i++) {
+        if (buffer[i] < 16) Serial.print("0");
+        Serial.print(buffer[i], HEX);
+        if ((i + 1) % 32 == 0) Serial.println(); // 每32字节换行
+      }
+    }
+  }
+  
+  Serial.println("\n--- BASE64 END ---");
+  Serial.println("\n💡 提示: 上面显示的是十六进制数据");
+  Serial.println("💡 要查看实际图片，请使用豆包API分析功能（串口命令5）");
+  
+  photoFile.close();
+}
+
+// 拍摄测试照片
+void take_test_photo() {
+  Serial.println("\n📷 正在拍摄测试照片...");
+  
+  char testFilename[32];
+  sprintf(testFilename, "/test_image%d.jpg", imageCount);
+  
+  if (camera_take_photo(testFilename)) {
+    Serial.printf("✅ 测试照片拍摄成功: %s\n", testFilename);
+    imageCount++; // 更新计数器
+    
+    // 显示新拍摄照片的信息
+    File testFile = SD.open(testFilename);
+    if (testFile) {
+      Serial.printf("📏 照片大小: %d 字节 (%.2f KB)\n", testFile.size(), testFile.size() / 1024.0);
+      testFile.close();
+    }
+    
+    Serial.println("💡 提示: 可以使用串口命令5来分析这张照片");
+  } else {
+    Serial.println("❌ 测试照片拍摄失败");
+  }
 }

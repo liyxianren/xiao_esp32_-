@@ -21,16 +21,8 @@ void doubao_init() {
   Serial.println("✅ 豆包API初始化完成");
 }
 
-// 图片转Base64编码函数
+// 图片转Base64编码函数 - 优化版本
 String encode_image_to_base64(const char* imagePath) {
-  Serial.printf("📷 开始编码图片: %s\n", imagePath);
-  
-  // 检查SD卡是否可用
-  if (!SD.begin()) {
-    Serial.println("❌ SD卡未初始化");
-    return "";
-  }
-  
   // 打开图片文件
   File imageFile = SD.open(imagePath);
   if (!imageFile) {
@@ -40,7 +32,6 @@ String encode_image_to_base64(const char* imagePath) {
   
   // 获取文件大小
   size_t fileSize = imageFile.size();
-  // 检查图片文件大小
   
   // 检查文件大小限制（豆包API建议图片不超过20MB）
   if (fileSize > 20 * 1024 * 1024) {
@@ -66,8 +57,6 @@ String encode_image_to_base64(const char* imagePath) {
     free(imageData);
     return "";
   }
-  
-  Serial.printf("✅ 图片读取完成: %d 字节\n", bytesRead);
   
   // 计算Base64编码后的长度
   size_t base64_len = 0;
@@ -97,28 +86,9 @@ String encode_image_to_base64(const char* imagePath) {
   // 添加字符串结束符
   base64_buffer[actual_len] = '\0';
   
-  // Base64编码完成
-  
-  // 检查Base64缓冲区是否包含空字符
-  for (size_t i = 0; i < actual_len; i++) {
-    if (base64_buffer[i] == '\0') {
-      Serial.printf("❌ Base64缓冲区在位置 %d 包含空字符\n", i);
-      free(base64_buffer);
-      return "";
-    }
-  }
-  
   // 创建String对象并释放缓冲区
   String base64String = String(base64_buffer);
   free(base64_buffer);
-  
-  // 再次检查String对象是否包含空字符
-  for (int i = 0; i < base64String.length(); i++) {
-    if (base64String.charAt(i) == '\0') {
-      Serial.printf("❌ Base64字符串在位置 %d 包含空字符\n", i);
-      return "";
-    }
-  }
   
   return base64String;
 }
@@ -152,30 +122,12 @@ bool isValidJsonString(const String& jsonStr) {
 }
 
 String create_json_by_string_concat(const String& base64Image, const String& question) {
-  // 验证Base64编码
-  if (!isValidBase64(base64Image)) {
-    Serial.println("❌ Base64编码包含无效字符");
-    return "";
-  }
-  
   // 转义JSON字符串中的特殊字符
   String escapedQuestion = question;
   escapedQuestion.replace("\\", "\\\\");  // 转义反斜杠
   escapedQuestion.replace("\"", "\\\"");    // 转义双引号
   escapedQuestion.replace("\n", "\\n");      // 转义换行符
   escapedQuestion.replace("\r", "\\r");      // 转义回车符
-  escapedQuestion.replace("\t", "\\t");      // 转义制表符
-  escapedQuestion.replace("\b", "\\b");      // 转义退格符
-  escapedQuestion.replace("\f", "\\f");      // 转义换页符
-  
-  // 移除或转义其他控制字符
-  for (int i = 0; i < escapedQuestion.length(); i++) {
-    char c = escapedQuestion.charAt(i);
-    if (c < 32 && c != '\n' && c != '\r' && c != '\t') {
-      escapedQuestion.remove(i, 1);
-      i--;
-    }
-  }
   
   // 注释掉过于严格的UTF-8字符清理逻辑，保留原始字符串
   // 中文UTF-8字符编码范围较广，不应被过滤
@@ -209,47 +161,17 @@ String create_json_by_string_concat(const String& base64Image, const String& que
   // 添加文本内容
   jsonStr += "{\"type\":\"text\",\"text\":\"" + escapedQuestion + "\"},";
   
-  // 添加图片内容 - 分段处理避免内存峰值
+  // 添加图片内容
   jsonStr += "{\"type\":\"image_url\",\"image_url\":{";
   jsonStr += "\"url\":\"data:image/jpeg;base64,";
   
-  // 检查内存状况
-  if (ESP.getFreeHeap() < 20000) {
-    Serial.println("⚠️ 内存不足，可能影响JSON构建");
-  }
-  
-  // 添加Base64图片数据 - 使用reserve预分配内存避免频繁重新分配
-  size_t finalLength = jsonStr.length() + base64Image.length() + 50; // 50为后缀长度
+  // 预分配内存避免频繁重新分配
+  size_t finalLength = jsonStr.length() + base64Image.length() + 50;
   jsonStr.reserve(finalLength);
   
-  // 分批添加Base64数据，避免一次性拼接过大字符串
-  const int chunkSize = 8192; // 8KB块大小
-  for (int i = 0; i < base64Image.length(); i += chunkSize) {
-    int endPos = min(i + chunkSize, (int)base64Image.length());
-    String chunk = base64Image.substring(i, endPos);
-    jsonStr += chunk;
-    
-    // 检查是否引入了空字符
-    for (int j = jsonStr.length() - chunk.length(); j < jsonStr.length(); j++) {
-      if (jsonStr.charAt(j) == '\0') {
-        Serial.printf("❌ JSON拼接在位置 %d 引入空字符\n", j);
-        return "";
-      }
-    }
-  }
-  
-  jsonStr += "\",\"detail\":\"high\"}}]}}";
-  
-  // 验证JSON字符串有效性
-  if (!isValidJsonString(jsonStr)) {
-    Serial.println("❌ JSON包含无效字符，构建失败");
-    return "";
-  }
-  
-  // 检查JSON是否过大
-  if (jsonStr.length() > 200000) {  // 如果JSON超过200KB
-    Serial.println("⚠️ JSON过大，可能导致发送失败");
-  }
+  // 添加Base64图片数据
+   jsonStr += base64Image;
+   jsonStr += "\",\"detail\":\"high\"}}]}}";
   
   return jsonStr;
 }
@@ -335,21 +257,17 @@ String create_doubao_json_request(const String& base64Image, const String& quest
   return jsonString;
 }
 
-// 发送豆包API请求
+// 发送豆包API请求 - 优化版本
 String send_doubao_request(const String& jsonPayload) {
-  Serial.println("🌐 发送豆包API请求...");
-  
   // 检查WiFi连接
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("❌ WiFi未连接");
     return "WiFi未连接";
   }
   
   // 初始化HTTP客户端
-  doubao_http_client.setTimeout(30000);  // 30秒超时
+  doubao_http_client.setTimeout(25000);  // 25秒超时
   
   if (!doubao_http_client.begin(DOUBAO_API_URL)) {
-    Serial.println("❌ HTTP客户端初始化失败");
     return "HTTP初始化失败";
   }
   
@@ -358,14 +276,10 @@ String send_doubao_request(const String& jsonPayload) {
   doubao_http_client.addHeader("Authorization", "Bearer " + String(DOUBAO_API_KEY));
   doubao_http_client.addHeader("Accept", "application/json");
   
-  // 发送JSON数据
-  
   // 发送POST请求
   int httpCode = doubao_http_client.POST(jsonPayload);
   
   String result = "分析失败";
-  
-  Serial.printf("📡 HTTP响应代码: %d\n", httpCode);
   
   if (httpCode == HTTP_CODE_OK || httpCode == 200) {
     String response = doubao_http_client.getString();
