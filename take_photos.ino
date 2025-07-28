@@ -46,9 +46,34 @@ void setup() {
   Serial.printf("按钮引脚初始化完成: PWR=%d, SIGNAL=%d\r\n", button_pwr, button_signal);
   
   Serial.println("系统初始化完成，等待按钮按下...");
+  Serial.println("📋 串口命令说明:");
+  Serial.println("   1 - 录音保存WAV文件（直接模式）");
+  Serial.println("   2 - 录音保存WAV文件（优化模式）");
+  Serial.println("   4 - 语音识别（使用16kHz PCM直传）");
 }
 
 void loop() {
+  // 串口监听逻辑 - 检测数字1-4触发不同功能
+  if (Serial.available() > 0) {
+    char input = Serial.read();
+    if (input == '1') {
+      Serial.println("🎤 检测到串口输入1，开始录音（直接模式）...");
+      start_recording_to_wav();
+    } else if (input == '2') {
+      Serial.println("🎤 检测到串口输入2，开始优化录音...");
+      start_recording_to_wav_optimized();
+    } else if (input == '4') {
+      Serial.println("🎤 检测到串口输入4，开始语音识别（使用16kHz PCM直传）...");
+      if (WiFi.status() == WL_CONNECTED) {
+        String result = speech_use();
+        Serial.print("🗣️ 语音识别结果: ");
+        Serial.println(result);
+      } else {
+        Serial.println("❌ WiFi连接断开，无法进行语音识别");
+      }
+    }
+  }
+  
   // 按钮检测逻辑
   digitalWrite(button_pwr, HIGH);
   bool currentButtonState = digitalRead(button_signal);

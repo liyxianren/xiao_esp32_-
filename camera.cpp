@@ -130,20 +130,8 @@ bool camera_take_photo(const char* fileName) {
     Serial.println("  4. 相机配置与硬件不匹配");
     Serial.println("  5. I2S或其他外设冲突");
     
-    // 即使失败也要重新启动I2S系统
-    Serial.println("重新启动I2S系统（失败恢复）...");
-    I2S.setAllPins(-1, 42, 41, -1, -1);
-    if (!I2S.begin(PDM_MONO_MODE, 16000, 16)) {
-      I2S.end();
-      delay(50);
-      if (!I2S.begin(ADC_DAC_MODE, 16000, 16)) {
-        I2S.end();
-        delay(50);
-        I2S.setAllPins(14, 42, 41, -1, 15);
-        I2S.begin(I2S_PHILIPS_MODE, 16000, 16);
-      }
-    }
-    Serial.println("✅ I2S系统已重新启动");
+    // 使用定时器中断方式，I2S系统保持运行
+    Serial.println("✅ 语音系统保持运行（定时器中断模式）");
     
     return false;
   }
@@ -165,20 +153,8 @@ bool camera_take_photo(const char* fileName) {
 
   Serial.println("✅ 照片已保存到文件");
   
-  // 重新启动I2S系统
-  Serial.println("重新启动I2S系统...");
-  I2S.setAllPins(-1, 42, 41, -1, -1);
-  if (!I2S.begin(PDM_MONO_MODE, 16000, 16)) {
-    I2S.end();
-    delay(50);
-    if (!I2S.begin(ADC_DAC_MODE, 16000, 16)) {
-      I2S.end();
-      delay(50);
-      I2S.setAllPins(14, 42, 41, -1, 15);
-      I2S.begin(I2S_PHILIPS_MODE, 16000, 16);
-    }
-  }
-  Serial.println("✅ I2S系统已重新启动");
+  // 使用定时器中断方式，I2S系统保持运行
+  Serial.println("✅ 语音系统保持运行（定时器中断模式）");
   
   Serial.println("=== 拍照调试信息结束 ===");
   return true;
