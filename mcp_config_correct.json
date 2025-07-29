@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "serial-tool": {
+      "command": "python",
+      "args": ["C:/Users/lenovo/Desktop/take_photos/mcp_serial_server.py"],
+      "env": {
+        "PYTHONPATH": "C:/Users/lenovo/Desktop/take_photos"
+      }
+    }
+  }
+} 

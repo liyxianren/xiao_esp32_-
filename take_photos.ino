@@ -7,6 +7,16 @@
 #include "FS.h"
 #include "SD.h"
 
+// 函数声明
+void photo_test_mode();
+void show_latest_photo_info();
+void show_latest_photo_base64();
+void take_test_photo();
+void test_sd_performance();
+void start_step_test_mode();
+void handle_step_test_button();
+void update_step_test_mode();
+
 // 按钮引脚定义
 #define button_pwr D6
 #define button_signal D5
@@ -28,6 +38,20 @@ int currentDoubaoTaskId = -1;
 bool concurrentMode = true;  // 启用并发模式
 String lastSpeechResult = "";
 String lastPhotoFilename = "";
+bool photoCompleted = false;
+bool speechCompleted = false;
+
+// 分步测试模式状态
+enum StepTestState {
+  STEP_IDLE,           // 空闲状态
+  STEP_WAIT_BUTTON,    // 等待按钮按下
+  STEP_PHOTO_SPEECH,   // 拍照和语音采集阶段
+  STEP_DOUBAO_ANALYSIS // 豆包分析阶段
+};
+StepTestState stepTestState = STEP_IDLE;
+bool stepTestMode = false;
+String stepTestPhotoFile = "";
+String stepTestSpeechResult = "";
 
 void setup() {
   Serial.begin(115200);
@@ -79,6 +103,8 @@ void setup() {
   Serial.println("   7 - 异步语音识别测试");
   Serial.println("   8 - 异步豆包分析测试");
   Serial.println("   9 - 查看异步管理器状态");
+  Serial.println("   p - SD卡读取性能测试（优化版本）");
+  Serial.println("   s - 分步测试模式（按钮->拍照语音->豆包分析）");
   Serial.println("   c - 切换并发模式 (当前: " + String(concurrentMode ? "开启" : "关闭") + ")");
 }
 
@@ -156,6 +182,12 @@ void loop() {
     } else if (input == '9') {
       Serial.println("📊 检测到串口输入9，查看异步管理器状态...");
       asyncManager.printStatus();
+    } else if (input == 'p' || input == 'P') {
+      Serial.println("⚡ 检测到串口输入p，开始SD卡读取性能测试...");
+      test_sd_performance();
+    } else if (input == 's' || input == 'S') {
+      Serial.println("🔄 检测到串口输入s，启动分步测试模式...");
+      start_step_test_mode();
     } else if (input == 'c' || input == 'C') {
       concurrentMode = !concurrentMode;
       Serial.println("🔄 并发模式已切换为: " + String(concurrentMode ? "开启" : "关闭"));
@@ -175,12 +207,20 @@ void loop() {
       buttonPressed = true;
       Serial.println("🔘 按钮被按下，开始处理...");
       
-      // 生成文件名
-      char filename[32];
-      sprintf(filename, "/image%d.jpg", imageCount);
-      lastPhotoFilename = String(filename);
-      
-      if (concurrentMode) {
+      // 检查是否在分步测试模式
+      if (stepTestMode) {
+        handle_step_test_button();
+      } else {
+        // 重置任务完成状态
+        photoCompleted = false;
+        speechCompleted = false;
+        
+        // 生成文件名
+        char filename[32];
+        sprintf(filename, "/image%d.jpg", imageCount);
+        lastPhotoFilename = String(filename);
+        
+        if (concurrentMode) {
         // 并发模式：同时启动拍照和语音识别
         Serial.println("🚀 并发模式：同时启动拍照和语音识别...");
         
@@ -202,7 +242,7 @@ void loop() {
         }
         
         Serial.println("⏳ 任务已提交，将在后台并发执行...");
-      } else {
+        } else {
         // 传统串行模式
         Serial.println("🔄 串行模式：按顺序执行拍照、语音识别和图片分析...");
         
@@ -237,6 +277,7 @@ void loop() {
         }
         
         Serial.println("=== 操作完成，等待下次按钮按下 ===");
+        }
       }
     }
   }
@@ -249,10 +290,11 @@ void loop() {
   
   lastButtonState = currentButtonState;
   
+  // 分步测试模式状态更新
+  update_step_test_mode();
+  
   // 并发模式下的任务状态监控
-  if (concurrentMode) {
-    bool photoCompleted = false;
-    bool speechCompleted = false;
+  if (concurrentMode && !stepTestMode) {
     
     // 检查拍照任务状态
     if (currentPhotoTaskId > 0 && asyncManager.isTaskCompleted(currentPhotoTaskId)) {
@@ -286,9 +328,11 @@ void loop() {
       if (currentDoubaoTaskId > 0) {
         Serial.printf("🤖 豆包分析任务已提交 (ID: %d)\n", currentDoubaoTaskId);
       }
-      // 清空缓存的结果
+      // 清空缓存的结果和重置状态
       lastPhotoFilename = "";
       lastSpeechResult = "";
+      photoCompleted = false;
+      speechCompleted = false;
     }
     
     // 检查豆包分析任务状态
@@ -474,4 +518,227 @@ void take_test_photo() {
   } else {
     Serial.println("❌ 测试照片拍摄失败");
   }
+}
+
+// 启动分步测试模式
+void start_step_test_mode() {
+  Serial.println("\n🔄 === 分步测试模式启动 ===");
+  Serial.println("📋 分步测试流程说明:");
+  Serial.println("   步骤1: 按下按钮开始拍照和语音采集");
+  Serial.println("   步骤2: 等待拍照和语音识别完成");
+  Serial.println("   步骤3: 再次按下按钮触发豆包分析");
+  Serial.println("   步骤4: 查看分析结果并结束测试");
+  Serial.println();
+  
+  stepTestMode = true;
+  stepTestState = STEP_WAIT_BUTTON;
+  stepTestPhotoFile = "";
+  stepTestSpeechResult = "";
+  
+  // 重置任务ID
+  currentPhotoTaskId = -1;
+  currentSpeechTaskId = -1;
+  currentDoubaoTaskId = -1;
+  
+  Serial.println("✅ 分步测试模式已启动");
+  Serial.println("🔘 请按下按钮开始第一步：拍照和语音采集");
+}
+
+// 处理分步测试模式下的按钮按下
+void handle_step_test_button() {
+  switch (stepTestState) {
+    case STEP_WAIT_BUTTON:
+      Serial.println("\n🚀 步骤1: 开始拍照和语音采集...");
+      
+      // 生成文件名
+      char filename[32];
+      sprintf(filename, "/step_test_%d.jpg", imageCount);
+      stepTestPhotoFile = String(filename);
+      
+      // 启动异步拍照
+      currentPhotoTaskId = asyncManager.addTask(TASK_PHOTO, filename);
+      if (currentPhotoTaskId > 0) {
+        Serial.printf("📷 拍照任务已提交 (ID: %d)\n", currentPhotoTaskId);
+      } else {
+        Serial.println("❌ 拍照任务提交失败");
+        return;
+      }
+      
+      // 检查WiFi连接状态
+      if (WiFi.status() == WL_CONNECTED) {
+        // 启动异步语音识别
+        currentSpeechTaskId = asyncManager.addTask(TASK_SPEECH);
+        if (currentSpeechTaskId > 0) {
+          Serial.printf("🎤 语音识别任务已提交 (ID: %d)\n", currentSpeechTaskId);
+        } else {
+          Serial.println("❌ 语音识别任务提交失败");
+        }
+      } else {
+        Serial.println("❌ WiFi连接断开，跳过语音识别");
+      }
+      
+      stepTestState = STEP_PHOTO_SPEECH;
+      Serial.println("⏳ 正在执行拍照和语音识别，请等待完成...");
+      break;
+      
+    case STEP_PHOTO_SPEECH:
+      Serial.println("⚠️ 拍照和语音识别尚未完成，请等待...");
+      break;
+      
+    case STEP_DOUBAO_ANALYSIS:
+      Serial.println("\n🤖 步骤3: 开始豆包图片分析...");
+      
+      if (stepTestPhotoFile.length() > 0 && stepTestSpeechResult.length() > 0) {
+        currentDoubaoTaskId = asyncManager.addTask(TASK_DOUBAO, stepTestPhotoFile.c_str(), stepTestSpeechResult.c_str());
+        if (currentDoubaoTaskId > 0) {
+          Serial.printf("🤖 豆包分析任务已提交 (ID: %d)\n", currentDoubaoTaskId);
+          Serial.printf("📷 分析图片: %s\n", stepTestPhotoFile.c_str());
+          Serial.printf("🗣️ 分析问题: %s\n", stepTestSpeechResult.c_str());
+          Serial.println("⏳ 正在进行豆包分析，请等待结果...");
+        } else {
+          Serial.println("❌ 豆包分析任务提交失败");
+        }
+      } else {
+        Serial.println("❌ 缺少必要的数据，无法进行豆包分析");
+        Serial.printf("   图片文件: %s\n", stepTestPhotoFile.length() > 0 ? stepTestPhotoFile.c_str() : "无");
+        Serial.printf("   语音结果: %s\n", stepTestSpeechResult.length() > 0 ? stepTestSpeechResult.c_str() : "无");
+      }
+      break;
+      
+    default:
+      Serial.println("❌ 未知的测试状态");
+      break;
+  }
+}
+
+// 更新分步测试模式状态
+void update_step_test_mode() {
+  if (!stepTestMode) return;
+  
+  bool photoCompleted = false;
+  bool speechCompleted = false;
+  
+  // 检查拍照任务状态
+  if (currentPhotoTaskId > 0 && asyncManager.isTaskCompleted(currentPhotoTaskId)) {
+    String photoResult = asyncManager.getTaskResult(currentPhotoTaskId);
+    if (photoResult == "拍照成功") {
+      Serial.printf("✅ 步骤1完成 - 拍照任务成功 (ID: %d)\n", currentPhotoTaskId);
+      photoCompleted = true;
+    } else {
+      Serial.printf("❌ 步骤1失败 - 拍照任务失败 (ID: %d): %s\n", currentPhotoTaskId, photoResult.c_str());
+    }
+    currentPhotoTaskId = 0;
+  }
+  
+  // 检查语音识别任务状态
+  if (currentSpeechTaskId > 0 && asyncManager.isTaskCompleted(currentSpeechTaskId)) {
+    String speechResult = asyncManager.getTaskResult(currentSpeechTaskId);
+    if (speechResult.length() > 0 && speechResult != "识别失败" && speechResult != "WiFi未连接" && speechResult != "音频质量不足") {
+      Serial.printf("✅ 步骤1完成 - 语音识别任务成功 (ID: %d): %s\n", currentSpeechTaskId, speechResult.c_str());
+      stepTestSpeechResult = speechResult;
+      speechCompleted = true;
+    } else {
+      Serial.printf("❌ 步骤1失败 - 语音识别任务失败 (ID: %d): %s\n", currentSpeechTaskId, speechResult.c_str());
+    }
+    currentSpeechTaskId = 0;
+  }
+  
+  // 如果拍照和语音识别都完成，进入下一阶段
+  if (stepTestState == STEP_PHOTO_SPEECH && photoCompleted && speechCompleted) {
+    stepTestState = STEP_DOUBAO_ANALYSIS;
+    Serial.println("\n🎉 步骤1和步骤2已完成！");
+    Serial.println("📋 已收集的数据:");
+    Serial.printf("   📷 图片文件: %s\n", stepTestPhotoFile.c_str());
+    Serial.printf("   🗣️ 语音识别: %s\n", stepTestSpeechResult.c_str());
+    Serial.println("\n🔘 请再次按下按钮开始步骤3：豆包图片分析");
+  }
+  
+  // 检查豆包分析任务状态
+  if (currentDoubaoTaskId > 0 && asyncManager.isTaskCompleted(currentDoubaoTaskId)) {
+    String doubaoResult = asyncManager.getTaskResult(currentDoubaoTaskId);
+    Serial.printf("\n🎉 步骤3完成 - 豆包分析任务完成 (ID: %d)\n", currentDoubaoTaskId);
+    Serial.println("🤖 豆包分析结果:");
+    Serial.println(doubaoResult);
+    
+    // 结束分步测试模式
+    stepTestMode = false;
+    stepTestState = STEP_IDLE;
+    stepTestPhotoFile = "";
+    stepTestSpeechResult = "";
+    currentDoubaoTaskId = 0;
+    
+    Serial.println("\n✅ === 分步测试模式完成 ===");
+    Serial.println("🔄 系统已返回正常模式，等待下次操作");
+  }
+}
+
+// SD卡读取性能测试函数
+void test_sd_performance() {
+  Serial.println("\n⚡ === SD卡读取性能测试开始 ===");
+  
+  // 检查是否有图片文件可以测试
+  char testFilename[32];
+  sprintf(testFilename, "/image%d.jpg", imageCount - 1 > 0 ? imageCount - 1 : 1);
+  
+  if (!SD.exists(testFilename)) {
+    Serial.printf("❌ 测试文件不存在: %s\n", testFilename);
+    Serial.println("💡 请先拍摄一张照片（按钮或串口命令）");
+    return;
+  }
+  
+  // 获取文件信息
+  File testFile = SD.open(testFilename);
+  if (!testFile) {
+    Serial.printf("❌ 无法打开测试文件: %s\n", testFilename);
+    return;
+  }
+  
+  size_t fileSize = testFile.size();
+  testFile.close();
+  
+  Serial.printf("📄 测试文件: %s\n", testFilename);
+  Serial.printf("📏 文件大小: %d 字节 (%.2f KB)\n", fileSize, (float)fileSize / 1024.0);
+  
+  // 测试优化后的create_json_to_sd_file函数性能
+  Serial.println("\n🔬 测试1: 优化后的JSON文件创建性能");
+  String testQuestion = "请详细描述这张图片中的内容，包括物体、人物、场景等。";
+  char jsonTestPath[64];
+  sprintf(jsonTestPath, "/perf_test_%lu.json", millis());
+  
+  unsigned long startTime = millis();
+  bool success = create_json_to_sd_file(testFilename, testQuestion, jsonTestPath);
+  unsigned long endTime = millis();
+  
+  if (success) {
+    unsigned long totalTime = endTime - startTime;
+    float speed = (float)fileSize / totalTime; // KB/s
+    Serial.printf("✅ JSON文件创建成功\n");
+    Serial.printf("⏱️ 总耗时: %lu ms\n", totalTime);
+    Serial.printf("🚀 处理速度: %.2f KB/s\n", speed);
+    
+    // 检查生成的JSON文件大小
+    File jsonFile = SD.open(jsonTestPath);
+    if (jsonFile) {
+      size_t jsonSize = jsonFile.size();
+      jsonFile.close();
+      Serial.printf("📄 生成的JSON文件大小: %d 字节 (%.2f KB)\n", jsonSize, (float)jsonSize / 1024.0);
+      
+      // 清理测试文件
+      SD.remove(jsonTestPath);
+      Serial.printf("🗑️ 测试文件已清理: %s\n", jsonTestPath);
+    }
+  } else {
+    Serial.println("❌ JSON文件创建失败");
+  }
+  
+  // 内存使用情况
+  Serial.printf("\n💾 当前可用堆内存: %d 字节\n", ESP.getFreeHeap());
+  Serial.printf("💾 最小可用堆内存: %d 字节\n", ESP.getMinFreeHeap());
+  
+  Serial.println("\n✅ === SD卡读取性能测试完成 ===");
+  Serial.println("📊 优化效果总结:");
+  Serial.println("   - 读取块大小从3KB增加到12KB");
+  Serial.println("   - 预分配Base64缓冲区，减少内存分配");
+  Serial.println("   - 添加实时速度监控");
+  Serial.println("   - 优化进度显示频率");
 }

@@ -394,17 +394,26 @@ bool create_json_to_sd_file(const char* imagePath, const String& question, const
   
   // JSON前缀写入完成，开始Base64编码
   
-  // 分块读取图片并直接编码写入JSON文件
-  const size_t CHUNK_SIZE = 3072; // 3KB块，Base64编码后为4KB
+  // 分块读取图片并直接编码写入JSON文件 - 优化版本
+  const size_t CHUNK_SIZE = 12288; // 12KB块，优化读取速度
+  const size_t BASE64_BUFFER_SIZE = 20480; // 20KB Base64缓冲区，确保足够空间 (12KB*4/3 + 余量)
+  
+  // 预分配固定缓冲区，避免频繁内存分配
   uint8_t* buffer = (uint8_t*)malloc(CHUNK_SIZE);
-  if (!buffer) {
+  unsigned char* base64_buffer = (unsigned char*)malloc(BASE64_BUFFER_SIZE);
+  
+  if (!buffer || !base64_buffer) {
     Serial.println("❌ 内存分配失败");
+    if (buffer) free(buffer);
+    if (base64_buffer) free(base64_buffer);
     imageFile.close();
     jsonFile.close();
     return false;
   }
   
   size_t totalBytesRead = 0;
+  unsigned long startTime = millis();
+  
   while (imageFile.available()) {
     size_t bytesRead = imageFile.readBytes((char*)buffer, CHUNK_SIZE);
     if (bytesRead == 0) break;
@@ -415,11 +424,11 @@ bool create_json_to_sd_file(const char* imagePath, const String& question, const
     size_t base64_len = 0;
     mbedtls_base64_encode(NULL, 0, &base64_len, buffer, bytesRead);
     
-    // 分配Base64编码缓冲区
-    unsigned char* base64_buffer = (unsigned char*)malloc(base64_len + 1);
-    if (!base64_buffer) {
-      Serial.println("❌ Base64缓冲区分配失败");
+    // 检查缓冲区是否足够大
+    if (base64_len >= BASE64_BUFFER_SIZE) {
+      Serial.printf("❌ Base64缓冲区不足: 需要%d，可用%d\n", base64_len, BASE64_BUFFER_SIZE);
       free(buffer);
+      free(base64_buffer);
       imageFile.close();
       jsonFile.close();
       return false;
@@ -442,17 +451,23 @@ bool create_json_to_sd_file(const char* imagePath, const String& question, const
     // 直接写入Base64数据到JSON文件
     jsonFile.print((char*)base64_buffer);
     
-    free(base64_buffer);
-    
     // 显示处理进度（每处理较大块时）
-    if (totalBytesRead % (50 * CHUNK_SIZE) == 0) {
-      Serial.printf("处理进度: %.1f%%\n", 
-                    (float)totalBytesRead / imageSize * 100.0);
+    if (totalBytesRead % (100 * 1024) == 0) { // 每100KB显示一次进度
+      unsigned long elapsed = millis() - startTime;
+      float speed = (float)totalBytesRead / elapsed; // KB/s
+      Serial.printf("处理进度: %.1f%% (速度: %.1f KB/s)\n", 
+                    (float)totalBytesRead / imageSize * 100.0, speed);
     }
   }
   
+  // 释放预分配的缓冲区
   free(buffer);
+  free(base64_buffer);
   imageFile.close();
+  
+  unsigned long totalTime = millis() - startTime;
+  float avgSpeed = (float)totalBytesRead / totalTime; // KB/s
+  Serial.printf("✅ Base64编码完成，总耗时: %lu ms，平均速度: %.1f KB/s\n", totalTime, avgSpeed);
   
   // 写入JSON后缀
   jsonFile.print("\",\"detail\":\"high\"}}");
@@ -481,11 +496,31 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
   Serial.println("🌐 从SD卡文件发送豆包API请求...");
   Serial.printf("📄 JSON文件路径: %s\n", jsonFilePath);
   
-  // 检查WiFi连接
+  // 检查WiFi连接状态
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("❌ WiFi未连接");
-    return "WiFi未连接";
+    Serial.println("❌ WiFi未连接，尝试重连...");
+    WiFi.reconnect();
+    
+    // 等待重连，最多10秒
+    int reconnectAttempts = 0;
+    while (WiFi.status() != WL_CONNECTED && reconnectAttempts < 20) {
+      delay(500);
+      reconnectAttempts++;
+      Serial.print(".");
+    }
+    Serial.println();
+    
+    if (WiFi.status() != WL_CONNECTED) {
+      Serial.println("❌ WiFi重连失败");
+      return "WiFi连接失败";
+    } else {
+      Serial.println("✅ WiFi重连成功");
+    }
   }
+  
+  // 显示网络信息
+  Serial.printf("📶 WiFi信号强度: %d dBm\n", WiFi.RSSI());
+  Serial.printf("🌐 IP地址: %s\n", WiFi.localIP().toString().c_str());
   
   // 检查JSON文件是否存在
   if (!SD.exists(jsonFilePath)) {
@@ -501,6 +536,14 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
   
   size_t fileSize = jsonFile.size();
   // 检查JSON文件大小
+  
+  // 检查文件大小是否过大
+  Serial.printf("📄 JSON文件大小: %d 字节\n", fileSize);
+  if (fileSize > 200000) {  // 200KB限制
+    Serial.println("❌ JSON文件过大，无法发送");
+    jsonFile.close();
+    return "文件过大";
+  }
   
   // 初始化HTTP客户端
   doubao_http_client.setTimeout(30000);  // 30秒超时
@@ -519,11 +562,11 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
   
   // 开始发送JSON数据
   
-  // 分块读取JSON文件并构建请求体
+  // 分块读取JSON文件并构建请求体 - 优化版本
   String jsonPayload = "";
   jsonPayload.reserve(fileSize + 100); // 预分配内存
   
-  const size_t READ_CHUNK_SIZE = 1024; // 1KB读取块
+  const size_t READ_CHUNK_SIZE = 4096; // 4KB读取块，提升读取速度
   char* readBuffer = (char*)malloc(READ_CHUNK_SIZE + 1);
   if (!readBuffer) {
     Serial.println("❌ 读取缓冲区分配失败");
@@ -533,6 +576,8 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
   }
   
   size_t totalRead = 0;
+  unsigned long readStartTime = millis();
+  
   while (jsonFile.available()) {
     size_t bytesRead = jsonFile.readBytes(readBuffer, READ_CHUNK_SIZE);
     if (bytesRead == 0) break;
@@ -542,9 +587,11 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
     totalRead += bytesRead;
     
     // 显示读取进度（每读取较大块时）
-    if (totalRead % (50 * READ_CHUNK_SIZE) == 0) {
-      Serial.printf("读取进度: %.1f%%\n", 
-                    (float)totalRead / fileSize * 100.0);
+    if (totalRead % (50 * 1024) == 0) { // 每50KB显示一次进度
+      unsigned long elapsed = millis() - readStartTime;
+      float speed = (float)totalRead / elapsed; // KB/s
+      Serial.printf("读取进度: %.1f%% (速度: %.1f KB/s)\n", 
+                    (float)totalRead / fileSize * 100.0, speed);
     }
     
     // 检查内存使用情况
@@ -558,10 +605,20 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
   jsonFile.close();
   
   // JSON数据读取完成
+  unsigned long readTotalTime = millis() - readStartTime;
+  float readAvgSpeed = (float)totalRead / readTotalTime; // KB/s
+  Serial.printf("✅ JSON文件读取完成，总耗时: %lu ms，平均速度: %.1f KB/s\n", readTotalTime, readAvgSpeed);
   
   // 发送HTTP POST请求
-  // 发送HTTP POST请求
   int httpResponseCode = doubao_http_client.POST(jsonPayload);
+  
+  // 处理HTTP响应
+  if (httpResponseCode <= 0) {
+    String errorStr = doubao_http_client.errorToString(httpResponseCode);
+    Serial.printf("❌ HTTP请求失败 (代码: %d): %s\n", httpResponseCode, errorStr.c_str());
+  } else {
+    Serial.printf("✅ HTTP请求成功，响应代码: %d\n", httpResponseCode);
+  }
   
   String result = "分析失败";
   
