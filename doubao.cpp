@@ -8,6 +8,15 @@
 // 全局变量定义
 HTTPClient doubao_http_client;
 
+// 流式传输配置常量
+const size_t STREAM_BUFFER_SIZE = 8192;  // 8KB流式缓冲区
+const int CONNECT_TIMEOUT = 5000;        // 5秒连接超时
+const int SEND_TIMEOUT = 15000;          // 15秒发送超时
+const int RECV_TIMEOUT = 20000;          // 20秒接收超时
+
+// 流式传输开关（true=使用流式传输，false=使用原有HTTPClient方式）
+bool use_stream_transfer = true;
+
 // 豆包API初始化函数
 void doubao_init() {
   Serial.println("🤖 豆包API初始化...");
@@ -19,6 +28,87 @@ void doubao_init() {
   }
   
   Serial.println("✅ 豆包API初始化完成");
+}
+
+// URL解析辅助函数
+bool parse_doubao_url(String& host, String& path, int& port) {
+  // 解析 "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+  String url = DOUBAO_API_URL;
+  if (!url.startsWith("https://")) {
+    Serial.println("❌ URL格式错误：不是HTTPS协议");
+    return false;
+  }
+  
+  url = url.substring(8); // 移除 "https://"
+  int pathIndex = url.indexOf('/');
+  if (pathIndex == -1) {
+    host = url;
+    path = "/";
+  } else {
+    host = url.substring(0, pathIndex);
+    path = url.substring(pathIndex);
+  }
+  port = 443; // HTTPS默认端口
+  
+  Serial.printf("🔗 解析URL: host=%s, path=%s, port=%d\n", host.c_str(), path.c_str(), port);
+  return true;
+}
+
+// HTTP请求头构建函数
+String buildHttpHeaders(const String& host, const String& path, size_t contentLength) {
+  String headers = "POST " + path + " HTTP/1.1\r\n";
+  headers += "Host: " + host + "\r\n";
+  headers += "Content-Type: application/json\r\n";
+  headers += "Authorization: Bearer " + String(DOUBAO_API_KEY) + "\r\n";
+  headers += "Accept: application/json\r\n";
+  headers += "Content-Length: " + String(contentLength) + "\r\n";
+  headers += "Connection: close\r\n";
+  headers += "\r\n";
+  
+  Serial.printf("📤 HTTP请求头构建完成，Content-Length: %d\n", contentLength);
+  return headers;
+}
+
+// 流式数据传输函数
+bool streamFileToClient(WiFiClientSecure& client, File& jsonFile, size_t fileSize) {
+  uint8_t buffer[STREAM_BUFFER_SIZE];
+  size_t totalSent = 0;
+  unsigned long startTime = millis();
+  
+  Serial.printf("🚀 开始流式传输，文件大小: %d 字节\n", fileSize);
+  
+  while (jsonFile.available() && totalSent < fileSize) {
+    size_t bytesToRead = min((size_t)STREAM_BUFFER_SIZE, fileSize - totalSent);
+    size_t bytesRead = jsonFile.readBytes((char*)buffer, bytesToRead);
+    
+    if (bytesRead == 0) {
+      Serial.println("⚠️ 文件读取结束或出错");
+      break;
+    }
+    
+    size_t bytesSent = client.write(buffer, bytesRead);
+    if (bytesSent != bytesRead) {
+      Serial.printf("❌ 发送数据失败: 期望%d，实际%d\n", bytesRead, bytesSent);
+      return false;
+    }
+    
+    totalSent += bytesSent;
+    
+    // 进度监控 - 每32KB显示进度
+    if (totalSent % (32 * 1024) == 0 || totalSent == fileSize) {
+      unsigned long elapsed = millis() - startTime;
+      float speed = elapsed > 0 ? (float)totalSent / elapsed : 0; // KB/s
+      Serial.printf("📊 传输进度: %.1f%% (%d/%d字节, 速度: %.1f KB/s)\n", 
+                    (float)totalSent / fileSize * 100.0, totalSent, fileSize, speed);
+    }
+  }
+  
+  unsigned long totalTime = millis() - startTime;
+  float avgSpeed = totalTime > 0 ? (float)totalSent / totalTime : 0;
+  Serial.printf("✅ 流式传输完成: %d字节，耗时%dms，平均速度%.1f KB/s\n", 
+                totalSent, totalTime, avgSpeed);
+  
+  return totalSent == fileSize;
 }
 
 // 图片转Base64编码函数 - 优化版本
@@ -669,6 +759,199 @@ String send_doubao_request_from_file(const char* jsonFilePath) {
   return result;
 }
 
+// 流式传输版本的豆包API请求函数
+String send_doubao_request_stream(const char* jsonFilePath) {
+  Serial.println("🚀 开始流式传输豆包API请求...");
+  unsigned long totalStartTime = millis();
+  
+  // 1. 检查WiFi连接
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("❌ WiFi未连接");
+    return "WiFi连接错误";
+  }
+  
+  // 显示网络信息
+  Serial.printf("📡 WiFi信号强度: %d dBm\n", WiFi.RSSI());
+  Serial.printf("🌐 本地IP: %s\n", WiFi.localIP().toString().c_str());
+  
+  // 2. 检查JSON文件
+  if (!SD.exists(jsonFilePath)) {
+    Serial.printf("❌ JSON文件不存在: %s\n", jsonFilePath);
+    return "JSON文件不存在";
+  }
+  
+  File jsonFile = SD.open(jsonFilePath, FILE_READ);
+  if (!jsonFile) {
+    Serial.printf("❌ 无法打开JSON文件: %s\n", jsonFilePath);
+    return "无法打开JSON文件";
+  }
+  
+  size_t fileSize = jsonFile.size();
+  Serial.printf("📄 JSON文件大小: %d 字节\n", fileSize);
+  
+  if (fileSize == 0) {
+    jsonFile.close();
+    Serial.println("❌ JSON文件为空");
+    return "JSON文件为空";
+  }
+  
+  if (fileSize > 200 * 1024) { // 200KB限制
+    jsonFile.close();
+    Serial.printf("❌ JSON文件过大: %d字节 (限制200KB)\n", fileSize);
+    return "JSON文件过大";
+  }
+  
+  // 3. 解析API URL
+  String host, path;
+  int port;
+  if (!parse_doubao_url(host, path, port)) {
+    jsonFile.close();
+    return "URL解析失败";
+  }
+  
+  // 4. 创建HTTPS客户端
+  WiFiClientSecure client;
+  client.setInsecure(); // 跳过证书验证（生产环境应使用证书）
+  
+  Serial.printf("🔗 连接到 %s:%d\n", host.c_str(), port);
+  unsigned long connectStart = millis();
+  
+  if (!client.connect(host.c_str(), port)) {
+    jsonFile.close();
+    Serial.println("❌ HTTPS连接失败");
+    return "HTTPS连接失败";
+  }
+  
+  unsigned long connectTime = millis() - connectStart;
+  Serial.printf("✅ HTTPS连接成功，耗时: %dms\n", connectTime);
+  
+  // 5. 设置超时
+  client.setTimeout(SEND_TIMEOUT);
+  
+  // 6. 构建并发送HTTP请求头
+  String headers = buildHttpHeaders(host, path, fileSize);
+  unsigned long sendHeaderStart = millis();
+  
+  size_t headersSent = client.print(headers);
+  if (headersSent != headers.length()) {
+    client.stop();
+    jsonFile.close();
+    Serial.printf("❌ 发送请求头失败: 期望%d，实际%d\n", headers.length(), headersSent);
+    return "发送请求头失败";
+  }
+  
+  unsigned long sendHeaderTime = millis() - sendHeaderStart;
+  Serial.printf("📤 请求头发送完成，耗时: %dms\n", sendHeaderTime);
+  
+  // 7. 流式传输JSON文件内容
+  unsigned long streamStart = millis();
+  bool streamSuccess = streamFileToClient(client, jsonFile, fileSize);
+  unsigned long streamTime = millis() - streamStart;
+  
+  jsonFile.close();
+  
+  if (!streamSuccess) {
+    client.stop();
+    Serial.println("❌ 流式传输失败");
+    return "流式传输失败";
+  }
+  
+  Serial.printf("📤 JSON数据流式传输完成，耗时: %dms\n", streamTime);
+  
+  // 8. 接收HTTP响应
+  Serial.println("📥 等待服务器响应...");
+  unsigned long responseStart = millis();
+  
+  // 等待响应数据
+  unsigned long timeout = millis() + RECV_TIMEOUT;
+  while (!client.available() && millis() < timeout) {
+    delay(10);
+  }
+  
+  if (!client.available()) {
+    client.stop();
+    Serial.println("❌ 服务器响应超时");
+    return "服务器响应超时";
+  }
+  
+  // 读取HTTP响应
+  String response = "";
+  String statusLine = client.readStringUntil('\n');
+  Serial.printf("📥 HTTP状态行: %s\n", statusLine.c_str());
+  
+  // 跳过响应头
+  while (client.available()) {
+    String line = client.readStringUntil('\n');
+    if (line == "\r" || line.length() == 0) break;
+  }
+  
+  // 读取响应体
+  while (client.available()) {
+    response += client.readString();
+  }
+  
+  client.stop();
+  unsigned long responseTime = millis() - responseStart;
+  unsigned long totalTime = millis() - totalStartTime;
+  
+  Serial.printf("📥 响应接收完成，耗时: %dms\n", responseTime);
+  Serial.printf("⏱️ 总耗时: %dms (连接:%dms + 请求头:%dms + 传输:%dms + 响应:%dms)\n", 
+                totalTime, connectTime, sendHeaderTime, streamTime, responseTime);
+  
+  // 9. 解析HTTP状态码
+  int httpCode = 0;
+  if (statusLine.indexOf("HTTP/1.1") >= 0 || statusLine.indexOf("HTTP/1.0") >= 0) {
+    int spaceIndex = statusLine.indexOf(' ');
+    if (spaceIndex >= 0) {
+      httpCode = statusLine.substring(spaceIndex + 1, spaceIndex + 4).toInt();
+    }
+  }
+  
+  Serial.printf("📊 HTTP状态码: %d\n", httpCode);
+  Serial.printf("📄 响应长度: %d字节\n", response.length());
+  
+  String result = "流式传输请求失败";
+  
+  if (httpCode == 200) {
+    // 解析JSON响应
+    DynamicJsonDocument responseDoc(4096);
+    DeserializationError error = deserializeJson(responseDoc, response);
+    
+    if (!error) {
+      // 检查是否有错误
+      if (responseDoc.containsKey("error")) {
+        String errorMsg = responseDoc["error"]["message"].as<String>();
+        Serial.printf("❌ API错误: %s\n", errorMsg.c_str());
+        result = "API错误: " + errorMsg;
+      }
+      // 提取分析结果
+      else if (responseDoc.containsKey("choices") && responseDoc["choices"].size() > 0) {
+        JsonObject choice = responseDoc["choices"][0];
+        if (choice.containsKey("message") && choice["message"].containsKey("content")) {
+          result = choice["message"]["content"].as<String>();
+          Serial.println("✅ 流式传输图片分析成功");
+        }
+      }
+    } else {
+      Serial.printf("❌ JSON解析失败: %s\n", error.c_str());
+      Serial.printf("❌ 原始响应: %s\n", response.c_str());
+      result = "JSON解析失败";
+    }
+  } else {
+    Serial.printf("❌ HTTP错误: %d\n", httpCode);
+    Serial.printf("❌ 错误响应: %s\n", response.c_str());
+    result = "HTTP错误: " + String(httpCode);
+  }
+  
+  // 删除临时JSON文件
+  if (SD.exists(jsonFilePath)) {
+    SD.remove(jsonFilePath);
+    Serial.printf("🗑️ 已删除临时JSON文件: %s\n", jsonFilePath);
+  }
+  
+  return result;
+}
+
 // 图片分析主函数（使用SD卡缓存方案）
 String doubao_analyze_image(const char* imagePath, const String& question) {
   Serial.println("🤖 开始豆包图片分析（SD卡缓存方案）...");
@@ -693,7 +976,14 @@ String doubao_analyze_image(const char* imagePath, const String& question) {
   // JSON文件创建完成
   
   // 步骤2: 从SD卡文件发送API请求
-  String result = send_doubao_request_from_file(jsonFilePath);
+  String result;
+  if (use_stream_transfer) {
+    Serial.println("🚀 使用流式传输方式发送请求");
+    result = send_doubao_request_stream(jsonFilePath);
+  } else {
+    Serial.println("📤 使用传统HTTPClient方式发送请求");
+    result = send_doubao_request_from_file(jsonFilePath);
+  }
   
   // 请求处理完成
   Serial.println("🤖 豆包图片分析完成");

@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
 #include "FS.h"
 #include "SD.h"
@@ -25,8 +26,10 @@ String create_json_by_string_concat(const String& base64Image, const String& que
 bool create_json_to_sd_file(const char* imagePath, const String& question, const char* jsonFilePath);  // 直接将JSON写入SD卡文件
 String send_doubao_request(const String& jsonPayload);  // 发送豆包API请求
 String send_doubao_request_from_file(const char* jsonFilePath);  // 从SD卡文件发送豆包API请求
+String send_doubao_request_stream(const char* jsonFilePath);  // 流式传输版本发送豆包API请求
 
 // 全局变量声明
 extern HTTPClient doubao_http_client;
+extern bool use_stream_transfer;  // 流式传输开关
 
 #endif
