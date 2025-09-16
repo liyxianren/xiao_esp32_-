@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第三小时：AI服务接入与计算机视觉原理</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ai-services.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <i class="fas fa-brain"></i>
+                <span>AI服务深度解析</span>
+            </div>
+            <div class="nav-menu">
+                <a href="index.html" class="nav-link">返回首页</a>
+                <a href="#baidu-api" class="nav-link">百度语音API</a>
+                <a href="#doubao-vision" class="nav-link">豆包视觉AI</a>
+                <a href="#tts-synthesis" class="nav-link">TTS语音合成</a>
+                <a href="#cloud-services" class="nav-link">云端服务</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 百度语音识别API -->
+        <section id="baidu-api" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2><i class="fas fa-microphone-alt"></i> 百度语音识别API技术分析</h2>
+                </div>
+
+                <div class="api-architecture">
+                    <div class="api-info-card">
+                        <h3>API服务架构</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <strong>端点地址:</strong> 
+                                <code>https://vop.baidu.com/server_api</code>
+                            </div>
+                            <div class="info-item">
+                                <strong>认证方式:</strong> 
+                                <span class="badge">Access Token (OAuth 2.0)</span>
+                            </div>
+                            <div class="info-item">
+                                <strong>数据格式:</strong> 
+                                <span class="badge">PCM音频 + JSON参数封装</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="process-flow">
+                        <h3>音频数据处理流程</h3>
+                        <div class="flow-container">
+                            <div class="flow-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>本地PCM音频</h4>
+                                    <p>16kHz/16bit单声道</p>
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Base64编码</h4>
+                                    <p>二进制转文本格式</p>
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h4>JSON封装</h4>
+                                    <p>构建API请求</p>
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h4>HTTP POST</h4>
+                                    <p>发送到云端</p>
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">5</div>
+                                <div class="step-content">
+                                    <h4>云端ASR</h4>
+                                    <p>语音识别处理</p>
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">6</div>
+                                <div class="step-content">
+                                    <h4>返回文本</h4>
+                                    <p>识别结果</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="parameters-section">
+                        <h3>关键参数配置</h3>
+                        <div class="param-grid">
+                            <div class="param-card">
+                                <h4>dev_pid</h4>
+                                <p><strong>1537</strong> - 普通话识别模型</p>
+                            </div>
+                            <div class="param-card">
+                                <h4>rate</h4>
+                                <p><strong>16000</strong> - 采样率匹配</p>
+                            </div>
+                            <div class="param-card">
+                                <h4>format</h4>
+                                <p><strong>pcm</strong> - 原始音频格式</p>
+                            </div>
+                            <div class="param-card">
+                                <h4>channel</h4>
+                                <p><strong>1</strong> - 单声道</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="optimization-tips">
+                        <h3>API调用优化策略</h3>
+                        <div class="tips-grid">
+                            <div class="tip-item">
+                                <i class="fas fa-stream"></i>
+                                <h4>流式传输</h4>
+                                <p>减少内存占用，提升处理效率</p>
+                            </div>
+                            <div class="tip-item">
+                                <i class="fas fa-redo"></i>
+                                <h4>错误重试</h4>
+                                <p>网络异常自动重试机制</p>
+                            </div>
+                            <div class="tip-item">
+                                <i class="fas fa-check-double"></i>
+                                <h4>结果验证</h4>
+                                <p>JSON解析异常处理</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 豆包AI视觉理解 -->
+        <section id="doubao-vision" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2><i class="fas fa-eye"></i> 豆包AI视觉理解技术深度分析</h2>
+                </div>
+
+                <div class="vision-architecture">
+                    <div class="service-info">
+                        <h3>计算机视觉服务架构</h3>
+                        <div class="service-specs">
+                            <div class="spec-row">
+                                <strong>模型:</strong> doubao-1.5-vision-pro-32k (多模态大语言模型)
+                            </div>
+                            <div class="spec-row">
+                                <strong>API端点:</strong> https://ark.cn-beijing.volces.com/api/v3/chat/completions
+                            </div>
+                            <div class="spec-row">
+                                <strong>认证方式:</strong> Bearer Token
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="vision-pipeline">
+                        <h3>图像理解工作原理</h3>
+                        
+                        <div class="pipeline-stage">
+                            <h4><i class="fas fa-image"></i> 1. 图像预处理</h4>
+                            <div class="stage-content">
+                                <div class="process-item">JPEG解码 → RGB像素矩阵</div>
+                                <div class="process-item">分辨率归一化 (保持宽高比)</div>
+                                <div class="process-item">颜色空间标准化</div>
+                            </div>
+                        </div>
+
+                        <div class="pipeline-stage">
+                            <h4><i class="fas fa-brain"></i> 2. 视觉编码器 (Vision Encoder)</h4>
+                            <div class="stage-content">
+                                <div class="process-item">
+                                    <strong>CNN特征提取:</strong> 卷积神经网络提取图像特征
+                                </div>
+                                <div class="process-item">
+                                    <strong>注意力机制:</strong> 识别图像中的关键区域
+                                </div>
+                                <div class="process-item">
+                                    <strong>特征向量化:</strong> 将视觉信息转为数值向量
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pipeline-stage">
+                            <h4><i class="fas fa-link"></i> 3. 多模态融合</h4>
+                            <div class="stage-content">
+                                <div class="process-item">
+                                    <strong>文本编码:</strong> 用户问题转为语义向量
+                                </div>
+                                <div class="process-item">
+                                    <strong>跨模态对齐:</strong> 图像特征与文本语义关联
+                                </div>
+                                <div class="process-item">
+                                    <strong>上下文理解:</strong> 结合问题分析图像内容
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pipeline-stage">
+                            <h4><i class="fas fa-comment"></i> 4. 自然语言生成</h4>
+                            <div class="stage-content">
+                                <div class="process-item">
+                                    <strong>解码器:</strong> Transformer架构生成文本
+                                </div>
+                                <div class="process-item">
+                                    <strong>语言模型:</strong> 确保输出的语法正确性
+                                </div>
+                                <div class="process-item">
+                                    <strong>领域适应:</strong> 针对视障用户优化描述方式
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="base64-explanation">
+                        <h3>Base64编码的技术原理</h3>
+                        <div class="encoding-flow">
+                            <div class="encoding-step">二进制图像数据</div>
+                            <div class="encoding-arrow">→</div>
+                            <div class="encoding-step">6位分组</div>
+                            <div class="encoding-arrow">→</div>
+                            <div class="encoding-step">64字符映射表</div>
+                            <div class="encoding-arrow">→</div>
+                            <div class="encoding-step">ASCII文本</div>
+                        </div>
+                        <div class="encoding-reason">
+                            <strong>编码原因:</strong> HTTP协议文本传输，避免二进制数据传输问题
+                        </div>
+                    </div>
+
+                    <div class="json-structure">
+                        <h3>JSON请求结构设计</h3>
+                        <div class="code-block">
+                            <pre><code>{
+  "model": "doubao-1.5-vision-pro-32k",
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是一个盲人智能助手..."
+    },
+    {
+      "role": "user", 
+      "content": [
+        {
+          "type": "text", 
+          "text": "用户问题"
+        },
+        {
+          "type": "image_url", 
+          "image_url": {
+            "url": "data:image/jpeg;base64,..."
+          }
+        }
+      ]
+    }
+  ]
+}</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TTS语音合成 -->
+        <section id="tts-synthesis" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2><i class="fas fa-volume-up"></i> TTS语音合成技术</h2>
+                </div>
+
+                <div class="tts-system">
+                    <div class="tts-specs">
+                        <h3>SNR9816TTS模块技术规格</h3>
+                        <div class="specs-grid">
+                            <div class="spec-card">
+                                <h4><i class="fas fa-cog"></i> 合成引擎</h4>
+                                <p>基于神经网络的语音合成</p>
+                            </div>
+                            <div class="spec-card">
+                                <h4><i class="fas fa-language"></i> 语言支持</h4>
+                                <p>中文普通话</p>
+                            </div>
+                            <div class="spec-card">
+                                <h4><i class="fas fa-music"></i> 音质</h4>
+                                <p>16kHz采样率</p>
+                            </div>
+                            <div class="spec-card">
+                                <h4><i class="fas fa-plug"></i> 接口</h4>
+                                <p>UART串口通信</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tts-process">
+                        <h3>文字到语音转换流程</h3>
+                        <div class="process-steps">
+                            <div class="step">
+                                <div class="step-num">1</div>
+                                <div class="step-desc">
+                                    <h4>文本预处理</h4>
+                                    <p>UTF-8 → GB2312编码转换</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <div class="step-num">2</div>
+                                <div class="step-desc">
+                                    <h4>语音合成</h4>
+                                    <p>文字 → 音素 → 声学特征 → 音频波形</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <div class="step-num">3</div>
+                                <div class="step-desc">
+                                    <h4>数据封装</h4>
+                                    <p>构建TTS协议数据包</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <div class="step-num">4</div>
+                                <div class="step-desc">
+                                    <h4>串口传输</h4>
+                                    <p>通过UART发送到TTS模块</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="protocol-format">
+                        <h3>协议数据包格式</h3>
+                        <div class="packet-structure">
+                            <div class="packet-field">帧头(0xFD)</div>
+                            <div class="packet-plus">+</div>
+                            <div class="packet-field">长度(2字节)</div>
+                            <div class="packet-plus">+</div>
+                            <div class="packet-field">命令(0x01)</div>
+                            <div class="packet-plus">+</div>
+                            <div class="packet-field">参数(0x01)</div>
+                            <div class="packet-plus">+</div>
+                            <div class="packet-field">GB2312文本数据</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 云端AI服务考量 -->
+        <section id="cloud-services" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2><i class="fas fa-cloud"></i> 云端AI服务的技术考量</h2>
+                </div>
+
+                <div class="service-considerations">
+                    <div class="consideration-category">
+                        <h3><i class="fas fa-tachometer-alt"></i> 性能优化策略</h3>
+                        <div class="strategy-grid">
+                            <div class="strategy-item">
+                                <h4>请求合并</h4>
+                                <p>图片+问题一次性发送，减少网络往返</p>
+                            </div>
+                            <div class="strategy-item">
+                                <h4>缓存机制</h4>
+                                <p>相同图片避免重复分析，提升响应速度</p>
+                            </div>
+                            <div class="strategy-item">
+                                <h4>并发控制</h4>
+                                <p>避免API频率限制，合理分配请求</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="consideration-category">
+                        <h3><i class="fas fa-shield-alt"></i> 数据安全与隐私</h3>
+                        <div class="security-measures">
+                            <div class="security-item">
+                                <i class="fas fa-lock"></i>
+                                <div class="security-content">
+                                    <h4>HTTPS加密</h4>
+                                    <p>传输层安全保护，防止数据泄露</p>
+                                </div>
+                            </div>
+                            <div class="security-item">
+                                <i class="fas fa-trash"></i>
+                                <div class="security-content">
+                                    <h4>临时存储</h4>
+                                    <p>本地图片处理完即删除，保护隐私</p>
+                                </div>
+                            </div>
+                            <div class="security-item">
+                                <i class="fas fa-key"></i>
+                                <div class="security-content">
+                                    <h4>API密钥管理</h4>
+                                    <p>避免硬编码暴露，使用环境变量</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="consideration-category">
+                        <h3><i class="fas fa-heartbeat"></i> 服务可靠性设计</h3>
+                        <div class="reliability-features">
+                            <div class="reliability-item">
+                                <div class="reliability-icon">
+                                    <i class="fas fa-server"></i>
+                                </div>
+                                <div class="reliability-content">
+                                    <h4>多服务商备份</h4>
+                                    <p>百度+豆包双重保障，降低单点故障风险</p>
+                                </div>
+                            </div>
+                            <div class="reliability-item">
+                                <div class="reliability-icon">
+                                    <i class="fas fa-level-down-alt"></i>
+                                </div>
+                                <div class="reliability-content">
+                                    <h4>降级机制</h4>
+                                    <p>网络异常时本地提示，保证基本功能</p>
+                                </div>
+                            </div>
+                            <div class="reliability-item">
+                                <div class="reliability-icon">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <div class="reliability-content">
+                                    <h4>监控告警</h4>
+                                    <p>API调用状态实时监控，及时发现问题</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 学习检查点 -->
+                <div class="checkpoint">
+                    <h4><i class="fas fa-check-circle"></i> 第三小时检查点</h4>
+                    <div class="checkpoint-items">
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>理解百度语音识别API的OAuth2.0认证流程</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>掌握豆包AI多模态融合技术原理</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>了解Base64编码在HTTP传输中的作用</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>理解TTS语音合成的完整技术链路</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>掌握云端服务的性能优化和安全策略</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 继续学习按钮 -->
+        <div class="continue-section">
+            <button class="continue-btn" onclick="window.location.href='hour4.html'">
+                <i class="fas fa-arrow-right"></i> 继续学习第四小时
+            </button>
+        </div>
+    </main>
+
+    <script src="js/script.js"></script>
+</body>
+</html> 

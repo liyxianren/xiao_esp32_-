@@ -1,0 +1,47 @@
+# Arduino IDE
+*.fqbn
+*.elf
+*.hex
+*.bin
+*.map
+
+# Compiled Object files
+*.o
+*.obj
+
+# VS Code
+.vscode/
+
+# Secrets and API keys
+secrets.h
+
+# Build directories
+build/
+bin/
+
+# Temporary files
+*.tmp
+*.swp
+*.bak
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Local development tools
+.claude/
+.trae/
+
+# Archives
+*.rar
+*.zip
+*.tar.gz
+
+# Documentation files that shouldn't be in version control
+*.docx

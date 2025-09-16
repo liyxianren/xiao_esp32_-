@@ -1,0 +1,640 @@
+/* AI服务页面专用样式 */
+
+/* API架构样式 */
+.api-architecture {
+    margin: 2rem 0;
+}
+
+.api-info-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 15px;
+    margin-bottom: 2rem;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.info-item {
+    background: rgba(255,255,255,0.1);
+    padding: 1rem;
+    border-radius: 8px;
+    border-left: 4px solid #ffd700;
+}
+
+.badge {
+    background: #ff6b6b;
+    color: white;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+code {
+    background: rgba(0,0,0,0.8);
+    color: #00ff00;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+}
+
+/* 流程图样式 */
+.process-flow {
+    margin: 2rem 0;
+}
+
+.flow-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 2rem 0;
+}
+
+.flow-step {
+    background: white;
+    border: 2px solid #3498db;
+    border-radius: 10px;
+    padding: 1rem;
+    text-align: center;
+    min-width: 120px;
+    transition: all 0.3s ease;
+}
+
+.flow-step:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(52, 152, 219, 0.3);
+}
+
+.step-number {
+    background: #3498db;
+    color: white;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 0.5rem auto;
+    font-weight: bold;
+}
+
+.step-content h4 {
+    color: #2c3e50;
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+}
+
+.step-content p {
+    color: #7f8c8d;
+    font-size: 0.9rem;
+}
+
+.flow-arrow {
+    font-size: 1.5rem;
+    color: #3498db;
+    font-weight: bold;
+}
+
+/* 参数配置样式 */
+.parameters-section {
+    margin: 2rem 0;
+}
+
+.param-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.param-card {
+    background: #f8f9fa;
+    border: 2px solid #e9ecef;
+    border-radius: 10px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.param-card:hover {
+    border-color: #3498db;
+    transform: translateY(-3px);
+}
+
+.param-card h4 {
+    color: #2c3e50;
+    font-size: 1.2rem;
+    margin-bottom: 0.5rem;
+}
+
+.param-card p {
+    color: #34495e;
+    margin: 0;
+}
+
+/* 优化提示样式 */
+.optimization-tips {
+    margin: 2rem 0;
+}
+
+.tips-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.tip-item {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 1.5rem;
+    border-radius: 15px;
+    text-align: center;
+    transition: transform 0.3s ease;
+}
+
+.tip-item:hover {
+    transform: scale(1.05);
+}
+
+.tip-item i {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+    color: #ffd700;
+}
+
+.tip-item h4 {
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+}
+
+/* 视觉AI样式 */
+.vision-architecture {
+    margin: 2rem 0;
+}
+
+.service-info {
+    background: #f8f9fa;
+    padding: 2rem;
+    border-radius: 15px;
+    border-left: 5px solid #e74c3c;
+    margin-bottom: 2rem;
+}
+
+.service-specs {
+    margin-top: 1rem;
+}
+
+.spec-row {
+    background: white;
+    padding: 1rem;
+    margin: 0.5rem 0;
+    border-radius: 8px;
+    border-left: 3px solid #e74c3c;
+}
+
+.vision-pipeline {
+    margin: 2rem 0;
+}
+
+.pipeline-stage {
+    background: white;
+    border: 2px solid #ecf0f1;
+    border-radius: 15px;
+    margin: 1.5rem 0;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.pipeline-stage:hover {
+    border-color: #3498db;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.pipeline-stage h4 {
+    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+    color: white;
+    padding: 1rem;
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.stage-content {
+    padding: 1.5rem;
+}
+
+.process-item {
+    background: #f8f9fa;
+    padding: 1rem;
+    margin: 0.5rem 0;
+    border-radius: 8px;
+    border-left: 3px solid #3498db;
+}
+
+/* Base64编码解释样式 */
+.base64-explanation {
+    background: #f8f9fa;
+    padding: 2rem;
+    border-radius: 15px;
+    margin: 2rem 0;
+}
+
+.encoding-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1.5rem 0;
+}
+
+.encoding-step {
+    background: #3498db;
+    color: white;
+    padding: 0.8rem 1.2rem;
+    border-radius: 25px;
+    font-weight: bold;
+}
+
+.encoding-arrow {
+    font-size: 1.5rem;
+    color: #3498db;
+    font-weight: bold;
+}
+
+.encoding-reason {
+    background: #e8f5e8;
+    padding: 1rem;
+    border-radius: 8px;
+    border-left: 4px solid #27ae60;
+    margin-top: 1rem;
+}
+
+/* JSON结构样式 */
+.json-structure {
+    margin: 2rem 0;
+}
+
+.code-block {
+    background: #2c3e50;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 1rem 0;
+}
+
+.code-block pre {
+    margin: 0;
+    padding: 1.5rem;
+    overflow-x: auto;
+}
+
+.code-block code {
+    background: none;
+    color: #ecf0f1;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+/* TTS系统样式 */
+.tts-system {
+    margin: 2rem 0;
+}
+
+.tts-specs {
+    margin-bottom: 2rem;
+}
+
+.specs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.spec-card {
+    background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%);
+    color: #2c3e50;
+    padding: 1.5rem;
+    border-radius: 15px;
+    text-align: center;
+    transition: transform 0.3s ease;
+}
+
+.spec-card:hover {
+    transform: translateY(-5px);
+}
+
+.spec-card i {
+    font-size: 2rem;
+    color: #e74c3c;
+    margin-bottom: 0.5rem;
+}
+
+.spec-card h4 {
+    margin: 0.5rem 0;
+    font-size: 1.1rem;
+}
+
+.tts-process {
+    margin: 2rem 0;
+}
+
+.process-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.step {
+    background: white;
+    border: 2px solid #ecf0f1;
+    border-radius: 15px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.step:hover {
+    border-color: #e74c3c;
+    transform: translateY(-3px);
+}
+
+.step-num {
+    background: #e74c3c;
+    color: white;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1rem auto;
+    font-size: 1.2rem;
+    font-weight: bold;
+}
+
+.step-desc h4 {
+    color: #2c3e50;
+    margin-bottom: 0.5rem;
+}
+
+.step-desc p {
+    color: #7f8c8d;
+    font-size: 0.9rem;
+}
+
+/* 协议格式样式 */
+.protocol-format {
+    margin: 2rem 0;
+}
+
+.packet-structure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+    padding: 1.5rem;
+    background: #f8f9fa;
+    border-radius: 15px;
+}
+
+.packet-field {
+    background: #3498db;
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 0.9rem;
+}
+
+.packet-plus {
+    color: #3498db;
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+/* 云端服务考量样式 */
+.service-considerations {
+    margin: 2rem 0;
+}
+
+.consideration-category {
+    margin: 2rem 0;
+    background: white;
+    border-radius: 15px;
+    padding: 2rem;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.consideration-category h3 {
+    color: #2c3e50;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #3498db;
+}
+
+.strategy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.strategy-item {
+    background: #f8f9fa;
+    padding: 1.5rem;
+    border-radius: 10px;
+    border-left: 4px solid #3498db;
+    transition: all 0.3s ease;
+}
+
+.strategy-item:hover {
+    background: #e3f2fd;
+    transform: translateX(5px);
+}
+
+.strategy-item h4 {
+    color: #2c3e50;
+    margin-bottom: 0.5rem;
+}
+
+.security-measures, .reliability-features {
+    margin-top: 1rem;
+}
+
+.security-item, .reliability-item {
+    display: flex;
+    align-items: center;
+    background: #f8f9fa;
+    padding: 1.5rem;
+    margin: 1rem 0;
+    border-radius: 10px;
+    transition: all 0.3s ease;
+}
+
+.security-item:hover, .reliability-item:hover {
+    background: #e8f5e8;
+    transform: translateX(5px);
+}
+
+.security-item i {
+    font-size: 2rem;
+    color: #e74c3c;
+    margin-right: 1rem;
+    min-width: 3rem;
+}
+
+.reliability-icon {
+    background: #3498db;
+    color: white;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 1rem;
+    flex-shrink: 0;
+}
+
+.reliability-icon i {
+    font-size: 1.5rem;
+}
+
+.security-content, .reliability-content {
+    flex: 1;
+}
+
+.security-content h4, .reliability-content h4 {
+    color: #2c3e50;
+    margin-bottom: 0.5rem;
+}
+
+.security-content p, .reliability-content p {
+    color: #7f8c8d;
+    margin: 0;
+}
+
+/* 检查点样式 */
+.checkpoint {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 15px;
+    margin: 3rem 0;
+}
+
+.checkpoint h4 {
+    margin-bottom: 1.5rem;
+    font-size: 1.3rem;
+}
+
+.checkpoint-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1rem;
+}
+
+.checkbox-item {
+    display: flex;
+    align-items: center;
+    background: rgba(255,255,255,0.1);
+    padding: 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+.checkbox-item:hover {
+    background: rgba(255,255,255,0.2);
+}
+
+.checkpoint-box {
+    margin-right: 1rem;
+    transform: scale(1.2);
+}
+
+/* 继续学习按钮 */
+.continue-section {
+    text-align: center;
+    margin: 3rem 0;
+}
+
+.continue-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 1rem 2rem;
+    border-radius: 25px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+
+.continue-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+}
+
+.continue-btn i {
+    margin-left: 0.5rem;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .flow-container {
+        flex-direction: column;
+    }
+    
+    .flow-arrow {
+        transform: rotate(90deg);
+        margin: 0.5rem 0;
+    }
+    
+    .encoding-flow {
+        flex-direction: column;
+    }
+    
+    .encoding-arrow {
+        transform: rotate(90deg);
+        margin: 0.5rem 0;
+    }
+    
+    .packet-structure {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .packet-field {
+        text-align: center;
+        margin: 0.2rem 0;
+    }
+    
+    .packet-plus {
+        text-align: center;
+        transform: rotate(90deg);
+        margin: 0.5rem 0;
+    }
+    
+    .security-item, .reliability-item {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .security-item i, .reliability-icon {
+        margin: 0 0 1rem 0;
+    }
+} 

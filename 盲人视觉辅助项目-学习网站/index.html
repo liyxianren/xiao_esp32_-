@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>盲人视觉辅助识别项目 - 技术架构学习平台</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <i class="fas fa-eye"></i>
+                <span>盲人视觉辅助项目</span>
+            </div>
+            <div class="nav-menu">
+                <a href="#overview" class="nav-link">项目概览</a>
+                <a href="#hour1" class="nav-link">硬件架构</a>
+                <a href="#hour2" class="nav-link">软件架构</a>
+                <a href="hour3.html" class="nav-link">AI服务</a>
+                <a href="#hour4" class="nav-link">系统集成</a>
+                <a href="#summary" class="nav-link">学习总结</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 项目概览部分 -->
+        <section id="overview" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h1>盲人视觉辅助识别项目</h1>
+                    <p class="section-subtitle">边缘计算 + 云端AI的混合架构</p>
+                </div>
+                
+                <div class="feature-grid">
+                    <div class="feature-card">
+                        <h3>本地处理</h3>
+                        <p>图像采集、音频录制、数据预处理</p>
+                    </div>
+                    
+                    <div class="feature-card">
+                        <h3>云端处理</h3>
+                        <p>语音识别、图像理解、自然语言生成</p>
+                    </div>
+                    
+                    <div class="feature-card">
+                        <h3>用户交互</h3>
+                        <p>按键触发、语音播报</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 第一小时：硬件架构对比与选型 -->
+        <section id="hour1" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2>第一小时：硬件架构对比与技术选型</h2>
+                    <p>为什么选择ESP32而不是STM32？</p>
+                </div>
+
+                <!-- 嵌入式基础知识 -->
+                <div class="embedded-basics">
+                    <h3><i class="fas fa-graduation-cap"></i> 嵌入式系统基础知识</h3>
+                    <p class="intro-text">
+                        <strong>什么是嵌入式系统？</strong><br>
+                        简单来说：<strong>芯片 + 各种配件 = 实现特定功能</strong><br>
+                        就像搭积木一样，不同的配件组合可以实现不同的功能！
+                    </p>
+                    
+                    <div class="formula-grid">
+                        <div class="formula-card">
+                            <div class="formula-content">
+                                <span class="chip">STM32芯片</span>
+                                <span class="plus">+</span>
+                                <span class="component">WiFi模块</span>
+                                <span class="equals">=</span>
+                                <span class="function">联网功能</span>
+                            </div>
+                            <p class="formula-desc">需要额外购买WiFi模块，增加成本和复杂度</p>
+                        </div>
+                        
+                        <div class="formula-card">
+                            <div class="formula-content">
+                                <span class="chip">ESP32芯片</span>
+                                <span class="plus">+</span>
+                                <span class="component">摄像头</span>
+                                <span class="equals">=</span>
+                                <span class="function">拍照功能</span>
+                            </div>
+                            <p class="formula-desc">ESP32内置WiFi，直接支持摄像头，更简单！</p>
+                        </div>
+                        
+                        <div class="formula-card">
+                            <div class="formula-content">
+                                <span class="chip">ESP32芯片</span>
+                                <span class="plus">+</span>
+                                <span class="component">麦克风+SD卡</span>
+                                <span class="equals">=</span>
+                                <span class="function">录音功能</span>
+                            </div>
+                            <p class="formula-desc">一个芯片就能处理音频采集和存储</p>
+                        </div>
+                        
+                        <div class="formula-card highlight">
+                            <div class="formula-content">
+                                <span class="chip">ESP32芯片</span>
+                                <span class="plus">+</span>
+                                <span class="component">摄像头+麦克风+SD卡</span>
+                                <span class="equals">=</span>
+                                <span class="function">完整AI助手</span>
+                            </div>
+                            <p class="formula-desc">我们的项目：一个芯片实现所有功能！</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- ESP32 vs STM32 图片对比 -->
+                <div class="visual-comparison">
+                    <h3><i class="fas fa-balance-scale"></i> 芯片外观对比</h3>
+                    
+                    <div class="image-comparison">
+                        <div class="chip-showcase esp32-showcase">
+                            <div class="chip-image">
+                                <img src="images/xiaoesp32.png" alt="Xiao ESP32-C6" class="chip-photo">
+                            </div>
+                            <div class="chip-info">
+                                <h4><i class="fas fa-wifi"></i> Xiao ESP32-C6</h4>
+                                <div class="size-info">
+                                    <span class="size-label">尺寸：21×17.5mm</span>
+                                    <span class="size-badge small">超小尺寸</span>
+                                </div>
+                                <div class="feature-tags">
+                                    <span class="tag green">内置WiFi</span>
+                                    <span class="tag green">支持摄像头</span>
+                                    <span class="tag green">大内存</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="vs-divider">
+                            <span>VS</span>
+                        </div>
+                        
+                        <div class="chip-showcase stm32-showcase">
+                            <div class="chip-image">
+                                <img src="images/stm.png" alt="STM32F4" class="chip-photo">
+                            </div>
+                            <div class="chip-info">
+                                <h4><i class="fas fa-microchip"></i> STM32F4系列</h4>
+                                <div class="size-info">
+                                    <span class="size-label">尺寸：需要更大PCB板</span>
+                                    <span class="size-badge large">体积较大</span>
+                                </div>
+                                <div class="feature-tags">
+                                    <span class="tag red">需外接WiFi</span>
+                                    <span class="tag red">配置复杂</span>
+                                    <span class="tag red">内存有限</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ESP32 vs STM32 对比 -->
+                <div class="comparison-section">
+                    <h3><i class="fas fa-balance-scale"></i> 详细技术对比</h3>
+                    
+                    <div class="comparison-grid">
+                        <div class="comparison-card esp32-card">
+                            <div class="card-header">
+                                <h4><i class="fas fa-wifi"></i> Xiao ESP32-C6</h4>
+                                <span class="badge winner">✓ 选择</span>
+                            </div>
+                            <div class="spec-list">
+                                <div class="spec-item">
+                                    <strong>处理器:</strong> RISC-V 160MHz
+                                </div>
+                                <div class="spec-item">
+                                    <strong>内存:</strong> 512KB SRAM + 2MB PSRAM
+                                </div>
+                                <div class="spec-item highlight">
+                                    <strong>无线连接:</strong> WiFi 6 + Bluetooth 5.0 内置
+                                </div>
+                                <div class="spec-item highlight">
+                                    <strong>摄像头支持:</strong> 原生DVP接口，硬件加速
+                                </div>
+                                <div class="spec-item">
+                                    <strong>尺寸:</strong> 21mm × 17.5mm (超小尺寸)
+                                </div>
+                                <div class="spec-item">
+                                    <strong>开发生态:</strong> Arduino + ESP-IDF丰富库
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="comparison-card stm32-card">
+                            <div class="card-header">
+                                <h4><i class="fas fa-microchip"></i> STM32F4系列</h4>
+                                <span class="badge reject">✗ 未选择</span>
+                            </div>
+                            <div class="spec-list">
+                                <div class="spec-item">
+                                    <strong>处理器:</strong> ARM Cortex-M4 168MHz
+                                </div>
+                                <div class="spec-item">
+                                    <strong>内存:</strong> 192KB SRAM (需外扩)
+                                </div>
+                                <div class="spec-item limitation">
+                                    <strong>无线连接:</strong> 需要外接WiFi模块
+                                </div>
+                                <div class="spec-item limitation">
+                                    <strong>摄像头支持:</strong> 需要额外的接口电路
+                                </div>
+                                <div class="spec-item">
+                                    <strong>尺寸:</strong> 64引脚封装 + 外围电路
+                                </div>
+                                <div class="spec-item">
+                                    <strong>开发复杂度:</strong> 需要配置大量外设
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 核心优势分析 -->
+                <div class="advantages-section">
+                    <h3><i class="fas fa-star"></i> ESP32-C6 四大核心优势</h3>
+                    
+                    <div class="advantage-grid">
+                        <div class="advantage-item">
+                            <div class="advantage-icon">
+                                <i class="fas fa-wifi"></i>
+                            </div>
+                            <div class="advantage-content">
+                                <h4>优势1：内置WiFi连接</h4>
+                                <div class="comparison-box">
+                                    <div class="good">
+                                        <strong>ESP32:</strong> 芯片内置WiFi 6，直接连网
+                                    </div>
+                                    <div class="bad">
+                                        <strong>STM32:</strong> 需要买额外的WiFi模块(如ESP8266)
+                                    </div>
+                                </div>
+                                <div class="cost-saving">💰 节省成本: ~15元 + 简化电路设计</div>
+                            </div>
+                        </div>
+                        
+                        <div class="advantage-item">
+                            <div class="advantage-icon">
+                                <i class="fas fa-camera"></i>
+                            </div>
+                            <div class="advantage-content">
+                                <h4>优势2：原生摄像头支持</h4>
+                                <div class="comparison-box">
+                                    <div class="good">
+                                        <strong>ESP32:</strong> 硬件直接支持，插上就能用
+                                    </div>
+                                    <div class="bad">
+                                        <strong>STM32:</strong> 需要复杂的时钟和接口配置
+                                    </div>
+                                </div>
+                                <div class="performance-boost">⚡ 性能提升: CPU占用率 < 5%，数据直传</div>
+                            </div>
+                        </div>
+                        
+                        <div class="advantage-item">
+                            <div class="advantage-icon">
+                                <i class="fas fa-compress-arrows-alt"></i>
+                            </div>
+                            <div class="advantage-content">
+                                <h4>优势3：极致小尺寸</h4>
+                                <div class="comparison-box">
+                                    <div class="good">
+                                        <strong>ESP32:</strong> 21×17.5mm，比硬币还小
+                                    </div>
+                                    <div class="bad">
+                                        <strong>STM32:</strong> 需要更大的电路板放各种模块
+                                    </div>
+                                </div>
+                                <div class="size-advantage">📏 尺寸优势: 体积减少70%，便携性更强</div>
+                            </div>
+                        </div>
+                        
+                        <div class="advantage-item">
+                            <div class="advantage-icon">
+                                <i class="fas fa-memory"></i>
+                            </div>
+                            <div class="advantage-content">
+                                <h4>优势4：大容量内存</h4>
+                                <div class="comparison-box">
+                                    <div class="good">
+                                        <strong>ESP32:</strong> 2MB PSRAM，能存完整图片
+                                    </div>
+                                    <div class="bad">
+                                        <strong>STM32:</strong> 内存太小，需要外接内存条
+                                    </div>
+                                </div>
+                                <div class="memory-advantage">🧠 内存优势: 直接处理高清图片(1600×1200)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 学习检查点 -->
+                <div class="checkpoint">
+                    <h4><i class="fas fa-check-circle"></i> 第一小时检查点</h4>
+                    <div class="checkpoint-items">
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>理解"芯片+配件=功能"的嵌入式系统基本概念</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>掌握ESP32相比STM32的四大核心优势</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>了解内置WiFi和摄像头支持的实际价值</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>认识到芯片选型对项目成本和复杂度的重大影响</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 第二小时：软件架构与数据流程 -->
+        <section id="hour2" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2>第二小时：软件架构与数据流程设计</h2>
+                    <p>从按键触发到语音播报的完整过程（零基础详解）</p>
+                </div>
+
+                <!-- 嵌入式基础知识 -->
+                <div class="embedded-basics-intro">
+                    <h3><i class="fas fa-book-open"></i> 嵌入式开发基础知识</h3>
+                    <p class="intro-text">
+                        在学习软件架构之前，我们先了解一些嵌入式开发的基础概念：
+                    </p>
+                    
+                    <div class="basics-grid">
+                        <div class="basics-card">
+                            <div class="card-icon">
+                                <i class="fas fa-microchip"></i>
+                            </div>
+                            <h4>什么是嵌入式设备？</h4>
+                            <div class="card-content">
+                                <p><strong>嵌入式设备</strong> = 专门做某件事的小电脑</p>
+                                <ul class="simple-list">
+                                    <li><strong>像什么：</strong>智能手环、洗衣机、空调、汽车导航</li>
+                                    <li><strong>特点：</strong>小巧、省电、功能专一</li>
+                                    <li><strong>我们的项目：</strong>专门帮助视障人士识别物体的设备</li>
+                                    <li><strong>核心：</strong>ESP32芯片 + 传感器 = 智能设备</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="basics-card">
+                            <div class="card-icon">
+                                <i class="fas fa-code"></i>
+                            </div>
+                            <h4>嵌入式设备用什么编程语言？</h4>
+                            <div class="card-content">
+                                <p><strong>主要是C/C++语言</strong>，就像手机App开发一样</p>
+                                <ul class="simple-list">
+                                    <li><strong>C语言：</strong>接近硬件，运行速度快，占用内存少</li>
+                                    <li><strong>Arduino IDE：</strong>简化的C++，对初学者更友好</li>
+                                    <li><strong>我们用Arduino：</strong>写法简单，有很多现成的库</li>
+                                    <li><strong>编译过程：</strong>代码 → 编译器 → 二进制文件 → 烧录到芯片</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="basics-card">
+                            <div class="card-icon">
+                                <i class="fas fa-plug"></i>
+                            </div>
+                            <h4>硬件怎么连接？</h4>
+                            <div class="card-content">
+                                <p><strong>用杜邦线连接针脚</strong>，像搭积木一样组装</p>
+                                <ul class="simple-list">
+                                    <li><strong>针脚(GPIO)：</strong>芯片伸出来的"小手"，可以控制或读取信号</li>
+                                    <li><strong>杜邦线：</strong>彩色的连接线，公头母头可以插拔</li>
+                                    <li><strong>连接方法：</strong>芯片针脚 ↔ 杜邦线 ↔ 传感器针脚</li>
+                                    <li><strong>注意事项：</strong>VCC接电源，GND接地线，不能接错</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="connection-example">
+                        <h4><i class="fas fa-tools"></i> 我们项目的连接示例</h4>
+                        <div class="connection-grid">
+                            <div class="connection-item">
+                                <div class="device-name">ESP32芯片</div>
+                                <div class="connection-arrow">→</div>
+                                <div class="wire-info">杜邦线</div>
+                                <div class="connection-arrow">→</div>
+                                <div class="device-name">摄像头模块</div>
+                            </div>
+                            <div class="connection-detail">
+                                <span class="pin-info">GPIO21 ↔ 红色线 ↔ SDA(数据线)</span>
+                                <span class="pin-info">GPIO22 ↔ 黄色线 ↔ SCL(时钟线)</span>
+                                <span class="pin-info">3.3V ↔ 红色线 ↔ VCC(电源)</span>
+                                <span class="pin-info">GND ↔ 黑色线 ↔ GND(地线)</span>
+                            </div>
+                        </div>
+                        
+                        <div class="connection-grid">
+                            <div class="connection-item">
+                                <div class="device-name">ESP32芯片</div>
+                                <div class="connection-arrow">→</div>
+                                <div class="wire-info">杜邦线</div>
+                                <div class="connection-arrow">→</div>
+                                <div class="device-name">麦克风模块</div>
+                            </div>
+                            <div class="connection-detail">
+                                <span class="pin-info">GPIO26 ↔ 蓝色线 ↔ SCK(时钟)</span>
+                                <span class="pin-info">GPIO25 ↔ 绿色线 ↔ SD(数据)</span>
+                                <span class="pin-info">GPIO33 ↔ 白色线 ↔ WS(同步)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 整体系统架构 -->
+                <div class="system-architecture">
+                    <h3><i class="fas fa-sitemap"></i> 软件分层架构（像盖楼一样）</h3>
+                    <p class="architecture-intro">
+                        软件架构就像盖楼房一样，分成4层，每层有不同的职责：
+                    </p>
+                    
+                    <div class="architecture-diagram">
+                        <div class="arch-layer app-layer">
+                            <h4>第4层：应用层 (Application Layer)</h4>
+                            <p class="layer-desc">📱 <strong>相当于楼房的顶层</strong> - 用户直接接触的部分</p>
+                            <div class="layer-components">
+                                <span class="layer-component">按键检测</span>
+                                <span class="layer-component">状态显示</span>
+                                <span class="layer-component">任务调度</span>
+                            </div>
+                        </div>
+                        
+                        <div class="arch-layer service-layer">
+                            <h4>第3层：服务层 (Service Layer)</h4>
+                            <p class="layer-desc">🔧 <strong>相当于楼房的功能层</strong> - 处理各种业务逻辑</p>
+                            <div class="layer-components">
+                                <span class="layer-component">图片处理</span>
+                                <span class="layer-component">声音处理</span>
+                                <span class="layer-component">网络通信</span>
+                                <span class="layer-component">文件管理</span>
+                            </div>
+                        </div>
+                        
+                        <div class="arch-layer driver-layer">
+                            <h4>第2层：驱动层 (Driver Layer)</h4>
+                            <p class="layer-desc">🔌 <strong>相当于楼房的管道层</strong> - 控制各种硬件设备</p>
+                            <div class="layer-components">
+                                <span class="layer-component">摄像头控制</span>
+                                <span class="layer-component">麦克风控制</span>
+                                <span class="layer-component">WiFi控制</span>
+                                <span class="layer-component">SD卡控制</span>
+                            </div>
+                        </div>
+                        
+                        <div class="arch-layer hardware-layer">
+                            <h4>第1层：硬件层 (Hardware Layer)</h4>
+                            <p class="layer-desc">🏗️ <strong>相当于楼房的地基</strong> - 实际的物理设备</p>
+                            <div class="layer-components">
+                                <span class="layer-component">ESP32芯片</span>
+                                <span class="layer-component">摄像头</span>
+                                <span class="layer-component">麦克风</span>
+                                <span class="layer-component">SD卡</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 简化数据流程（零基础版本） -->
+                <div class="data-flow-section">
+                    <h3><i class="fas fa-project-diagram"></i> 完整工作流程（从按键到语音的8个步骤）</h3>
+                    <p class="flow-intro">
+                        就像做菜一样，我们把复杂的过程分解成8个简单步骤：
+                    </p>
+                    
+                    <div class="simple-flow-timeline">
+                        <div class="simple-flow-step">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <h4>🔘 用户按键触发</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">按键检测</h5>
+                                            <ul class="stage-details">
+                                                <li>用户按下设备上的按键</li>
+                                                <li>芯片通过GPIO中断立即检测到按键</li>
+                                                <li>系统进行去抖动处理，确认真的被按下</li>
+                                                <li>触发任务队列，准备开始工作</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">系统自检</h5>
+                                            <ul class="stage-details">
+                                                <li>检查WiFi是否连接正常</li>
+                                                <li>检查SD卡是否可以使用</li>
+                                                <li>检查摄像头是否工作正常</li>
+                                                <li>确认内存空间足够使用</li>
+                                                <li>一切正常后，开始拍照录音流程</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>什么是GPIO中断？</strong></p>
+                                        <p>GPIO中断 = 芯片的"门铃系统"：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>实时响应：</strong>按键一按下，芯片立即知道（不到1毫秒）</li>
+                                            <li><strong>节省电力：</strong>平时芯片可以"睡觉"，按键时才"醒来"</li>
+                                            <li><strong>不会漏掉：</strong>无论芯片在做什么，按键都会被立即处理</li>
+                                        </ul>
+                                        
+                                        <p><strong>什么是去抖动？</strong></p>
+                                        <p>去抖动 = 确认按键真的被按下：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>机械问题：</strong>物理按键按下时会"弹跳"几次</li>
+                                            <li><strong>软件处理：</strong>等待50毫秒，确认按键稳定</li>
+                                            <li><strong>避免误触：</strong>防止一次按键被识别成多次</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <h4>📸 摄像头拍照</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">调用摄像头拍照</h5>
+                                            <ul class="stage-details">
+                                                <li>ESP32发送指令给摄像头："拍一张照片"</li>
+                                                <li>摄像头拍照完成，生成图像数据（约200KB）</li>
+                                                <li>拍照的内容通过DMA控制器直接写入PSRAM</li>
+                                                <li>图片暂时存储在PSRAM的2MB缓冲区中</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">从PSRAM写到SD卡</h5>
+                                            <ul class="stage-details">
+                                                <li>从PSRAM读取图片数据</li>
+                                                <li>创建文件：IMG_20241201_143022.jpg</li>
+                                                <li>将图片数据写入SD卡保存</li>
+                                                <li>写入完成后，释放PSRAM缓冲区</li>
+                                                <li>PSRAM空间释放，可以用于下次拍照</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>什么是DMA？</strong></p>
+                                        <p>DMA（Direct Memory Access）= 直接内存访问。想象一下：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>没有DMA：</strong>摄像头拍照后，要"叫"CPU来搬运数据到内存，CPU很忙</li>
+                                            <li><strong>有了DMA：</strong>摄像头直接把数据"倒"到内存里，CPU可以做其他事情</li>
+                                            <li><strong>好处：</strong>数据传输更快，CPU更轻松，整个系统效率更高</li>
+                                        </ul>
+                                        
+                                        <p><strong>什么是PSRAM？</strong></p>
+                                        <p>PSRAM = 伪静态内存，是芯片内部的"临时仓库"：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>速度快：</strong>读写速度比SD卡快100倍，适合临时存放图片</li>
+                                            <li><strong>容量适中：</strong>2MB大小，正好能存1-2张压缩后的照片</li>
+                                            <li><strong>断电丢失：</strong>像电脑内存一样，关机就没了</li>
+                                        </ul>
+                                        
+                                        <p><strong>为什么要保存到SD卡？</strong></p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>PSRAM会丢失：</strong>断电或重启，PSRAM里的图片就没了</li>
+                                            <li><strong>网络传输需要：</strong>发送到云端AI需要稳定的文件</li>
+                                            <li><strong>容量有限：</strong>PSRAM只有2MB，拍多了就装不下</li>
+                                            <li><strong>备份保险：</strong>万一网络失败，图片还在SD卡里</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <h4>🎤 麦克风录音</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">开始录音</h5>
+                                            <ul class="stage-details">
+                                                <li>ESP32启动麦克风开始录音</li>
+                                                <li>麦克风将声音转换为数字信号</li>
+                                                <li>录音数据通过I2S接口传输到ESP32</li>
+                                                <li>音频数据实时存储到SRAM的缓冲区（64KB）</li>
+                                                <li>录音时长：最多10秒，自动检测静音停止</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">保存音频文件</h5>
+                                            <ul class="stage-details">
+                                                <li>录音完成后，给音频数据添加WAV文件头</li>
+                                                <li>文件头包含：采样率、声道数等播放信息</li>
+                                                <li>将完整的音频文件保存到SD卡</li>
+                                                <li>文件命名：AUDIO_20241201_143025.wav</li>
+                                                <li>释放SRAM缓冲区，为下次录音做准备</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>什么是I2S接口？</strong></p>
+                                        <p>I2S = 音频数据的"专用通道"：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>专为音频设计：</strong>专门传输音频数据，比普通接口更适合</li>
+                                            <li><strong>3根线连接：</strong>时钟线、数据线、同步线，确保音频同步</li>
+                                            <li><strong>高质量传输：</strong>数字传输，不会有噪音干扰</li>
+                                        </ul>
+                                        
+                                        <p><strong>什么是SRAM？</strong></p>
+                                        <p>SRAM = 静态内存，是芯片内部的"高速缓存"：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>速度超快：</strong>比PSRAM还快，CPU可以直接访问</li>
+                                            <li><strong>容量较小：</strong>只有512KB，主要用于程序运行和音频缓冲</li>
+                                            <li><strong>循环使用：</strong>像录音机的磁带，录满了就从头覆盖</li>
+                                        </ul>
+                                        
+                                        <p><strong>为什么需要WAV文件头？</strong></p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>告诉播放器格式：</strong>没有文件头，播放器不知道怎么播放</li>
+                                            <li><strong>包含重要信息：</strong>采样率、声道数、音质等参数</li>
+                                            <li><strong>标准格式：</strong>所有音频软件都能识别WAV格式</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <h4>🔄 准备发送数据</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">处理图片数据</h5>
+                                            <ul class="stage-details">
+                                                <li>从SD卡读取刚才保存的图片文件</li>
+                                                <li>将图片转换成Base64编码（变成文本格式）</li>
+                                                <li>转换后图片文件变大一些：200KB→267KB</li>
+                                                <li>Base64格式的图片暂存在PSRAM中</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">处理音频数据</h5>
+                                            <ul class="stage-details">
+                                                <li>从SD卡读取刚才保存的录音文件</li>
+                                                <li>提取纯音频数据，去掉WAV文件头</li>
+                                                <li>得到PCM格式的音频数据</li>
+                                                <li>音频数据准备发送给语音识别API</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>什么是Base64编码？</strong></p>
+                                        <p>Base64 = 把二进制数据转换成文本的方法：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>为什么要转换：</strong>网络传输时，只能发送文本，不能直接发送图片文件</li>
+                                            <li><strong>怎么转换：</strong>把图片的每3个字节转换成4个英文字符</li>
+                                            <li><strong>像什么：</strong>就像把中文翻译成英文，意思不变但格式变了</li>
+                                        </ul>
+                                        
+                                        <p><strong>什么是PCM数据？</strong></p>
+                                        <p>PCM = 纯音频数据，去掉了文件包装：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>WAV文件：</strong>= 文件头（44字节说明书）+ PCM数据（实际声音）</li>
+                                            <li><strong>AI只要PCM：</strong>AI只需要声音数据，不需要文件格式信息</li>
+                                            <li><strong>就像剥橘子：</strong>WAV是橘子皮，PCM是里面的果肉</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <h4>☁️ 发送到云端AI</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">连接云端服务</h5>
+                                            <ul class="stage-details">
+                                                <li>通过WiFi连接到互联网</li>
+                                                <li>建立安全的HTTPS加密连接</li>
+                                                <li>同时连接两个AI服务：百度语音+豆包视觉</li>
+                                                <li>验证身份，准备发送数据</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">发送数据并等待回复</h5>
+                                            <ul class="stage-details">
+                                                <li>发送PCM音频到百度AI：识别用户说了什么</li>
+                                                <li>发送Base64图片到豆包AI：理解图片内容</li>
+                                                <li>两个AI同时工作，节省时间</li>
+                                                <li>接收AI返回的文字结果</li>
+                                                <li>如果失败，自动重试3次</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>什么是HTTPS？</strong></p>
+                                        <p>HTTPS = 安全的网络传输方式：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>数据加密：</strong>像给包裹上锁，别人看不到里面的图片和声音</li>
+                                            <li><strong>身份验证：</strong>确认连接的是真正的AI服务器，不是假冒的</li>
+                                            <li><strong>防篡改：</strong>确保数据在传输中没有被修改</li>
+                                        </ul>
+                                        
+                                        <p><strong>为什么同时发送两个AI？</strong></p>
+                                        <p>并发处理 = 同时做两件事：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>节省时间：</strong>不用等第一个AI完成再发第二个</li>
+                                            <li><strong>总时间更短：</strong>总时间=较慢的那个AI的时间</li>
+                                            <li><strong>效率更高：</strong>网络带宽得到充分利用</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <h4>🤖 AI分析和回答</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">AI理解内容</h5>
+                                            <ul class="stage-details">
+                                                <li>百度AI分析音频：识别出用户说的话（如"这是什么？"）</li>
+                                                <li>豆包AI分析图片：理解图片里有什么物体</li>
+                                                <li>豆包AI结合问题和图片：生成合适的回答</li>
+                                                <li>两个AI处理完成，返回文字结果</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">整理最终答案</h5>
+                                            <ul class="stage-details">
+                                                <li>检查AI返回的结果是否正确</li>
+                                                <li>将语音识别和图像理解的结果结合</li>
+                                                <li>生成完整的回答：问题+答案</li>
+                                                <li>优化语言表达，适合语音播报</li>
+                                                <li>如果太长，自动缩短到重点内容</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>AI是怎么看懂图片的？</strong></p>
+                                        <p>AI看图片 = 像人一样分析图片：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>特征识别：</strong>AI先识别图片中的形状、颜色、纹理</li>
+                                            <li><strong>物体识别：</strong>根据特征判断这些是什么物体</li>
+                                            <li><strong>理解关系：</strong>分析物体之间的位置和关系</li>
+                                            <li><strong>生成描述：</strong>用自然语言描述看到的内容</li>
+                                        </ul>
+                                        
+                                        <p><strong>为什么要整理答案？</strong></p>
+                                        <p>让回答更适合用户：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>AI回答很技术：</strong>原始回答可能包含代码格式</li>
+                                            <li><strong>需要人性化：</strong>转换成自然的对话语言</li>
+                                            <li><strong>控制长度：</strong>太长的回答听起来累，要精简</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">7</div>
+                            <div class="step-content">
+                                <h4>🗣️ 语音播报</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">准备播报文本</h5>
+                                            <ul class="stage-details">
+                                                <li>将AI回答的文字转换成TTS模块能理解的格式</li>
+                                                <li>清理掉特殊符号，只保留正常的中文字</li>
+                                                <li>把长句子分成短句子，播报更自然</li>
+                                                <li>数字转换：把"123"变成"一百二十三"</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">发送给语音模块播放</h5>
+                                            <ul class="stage-details">
+                                                <li>通过UART串口发送文字到TTS语音模块</li>
+                                                <li>TTS模块将文字转换成语音信号</li>
+                                                <li>扬声器播放出声音</li>
+                                                <li>等待播放完成，确认用户听到回答</li>
+                                                <li>如果发送失败，自动重试</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>什么是TTS？</strong></p>
+                                        <p>TTS = Text-to-Speech，文字转语音：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>像人说话：</strong>把文字转换成像人说话一样的声音</li>
+                                            <li><strong>神经网络：</strong>使用AI技术，让声音更自然</li>
+                                            <li><strong>语音合成：</strong>根据文字内容生成对应的语音波形</li>
+                                        </ul>
+                                        
+                                        <p><strong>什么是UART串口？</strong></p>
+                                        <p>UART = 芯片之间的"对话通道"：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>简单可靠：</strong>一个字节一个字节地传输，不容易出错</li>
+                                            <li><strong>速度较慢：</strong>比其他接口慢，但传输文字够用了</li>
+                                            <li><strong>两根线通信：</strong>一根发送，一根接收，简单直接</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="simple-flow-step">
+                            <div class="step-number">8</div>
+                            <div class="step-content">
+                                <h4>🧹 清理和准备下次</h4>
+                                <div class="step-detail">
+                                    <div class="process-flow-vertical">
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">清理临时数据</h5>
+                                            <ul class="stage-details">
+                                                <li>清空PSRAM中的图片数据，释放内存空间</li>
+                                                <li>清空SRAM中的录音数据，准备下次录音</li>
+                                                <li>删除SD卡上的临时文件（图片和录音）</li>
+                                                <li>检查SD卡剩余空间，确保够用</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="flow-arrow-down">
+                                            <i class="fas fa-arrow-right"></i>
+                                        </div>
+                                        
+                                        <div class="process-stage">
+                                            <h5 class="stage-title">重置系统状态</h5>
+                                            <ul class="stage-details">
+                                                <li>保持WiFi连接，避免下次重新连接</li>
+                                                <li>重新启用按键中断，等待下次按键</li>
+                                                <li>摄像头进入待机模式，节省电力</li>
+                                                <li>TTS模块停止播放，回到静音状态</li>
+                                                <li>系统回到初始状态，准备下次使用</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="tech-explanation">
+                                        <h5>💡 技术小知识：</h5>
+                                        <p><strong>为什么要清理数据？</strong></p>
+                                        <p>保持系统健康运行：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>内存管理：</strong>就像清理房间，用完的东西要收拾好</li>
+                                            <li><strong>空间管理：</strong>SD卡空间有限，要删除用过的临时文件</li>
+                                            <li><strong>隐私保护：</strong>删除图片和录音，保护用户隐私</li>
+                                            <li><strong>准备下次：</strong>让系统回到最佳状态，下次使用更流畅</li>
+                                        </ul>
+                                        
+                                        <p><strong>什么是待机模式？</strong></p>
+                                        <p>待机模式 = 设备的"休息状态"：</p>
+                                        <ul class="knowledge-list">
+                                            <li><strong>节省电力：</strong>不工作的部件进入低功耗状态</li>
+                                            <li><strong>保持连接：</strong>重要功能（如WiFi、按键检测）保持开启</li>
+                                            <li><strong>快速唤醒：</strong>需要时可以立即恢复到工作状态</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据存储简化说明 -->
+                <div class="storage-explanation">
+                    <h3><i class="fas fa-database"></i> 数据存储位置详解（像分类整理物品）</h3>
+                    <p class="storage-intro">
+                        芯片有4个不同的"储物间"，就像家里的不同房间，各有各的用途：
+                    </p>
+                    
+                    <div class="storage-simple-grid">
+                        <div class="storage-simple-card">
+                            <div class="storage-icon">
+                                <i class="fas fa-memory"></i>
+                            </div>
+                            <h4>PSRAM (2MB) - "临时工作台"</h4>
+                            <div class="storage-analogy">
+                                <p>🎨 <strong>就像：</strong>画画时的调色板</p>
+                                <p>📸 <strong>存什么：</strong>刚拍的照片（暂时放着）</p>
+                                <p>⚡ <strong>特点：</strong>速度快，但断电就没了</p>
+                            </div>
+                        </div>
+                        
+                        <div class="storage-simple-card">
+                            <div class="storage-icon">
+                                <i class="fas fa-microchip"></i>
+                            </div>
+                            <h4>SRAM (512KB) - "大脑工作区"</h4>
+                            <div class="storage-analogy">
+                                <p>🧠 <strong>就像：</strong>大脑的短期记忆</p>
+                                <p>💭 <strong>存什么：</strong>正在运行的程序和变量</p>
+                                <p>⚡ <strong>特点：</strong>超快速度，CPU直接使用</p>
+                            </div>
+                        </div>
+                        
+                        <div class="storage-simple-card">
+                            <div class="storage-icon">
+                                <i class="fas fa-save"></i>
+                            </div>
+                            <h4>Flash (4MB) - "永久书柜"</h4>
+                            <div class="storage-analogy">
+                                <p>📚 <strong>就像：</strong>书柜里的书</p>
+                                <p>💾 <strong>存什么：</strong>程序代码（不会丢失）</p>
+                                <p>🔒 <strong>特点：</strong>断电也保存，但写入较慢</p>
+                            </div>
+                        </div>
+                        
+                        <div class="storage-simple-card">
+                            <div class="storage-icon">
+                                <i class="fas fa-sd-card"></i>
+                            </div>
+                            <h4>SD卡 (32GB) - "大仓库"</h4>
+                            <div class="storage-analogy">
+                                <p>🏠 <strong>就像：</strong>家里的储藏室</p>
+                                <p>🎵 <strong>存什么：</strong>录音文件和日志</p>
+                                <p>💾 <strong>特点：</strong>容量超大，可以更换</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 异步任务简化说明 -->
+                <div class="async-simple-explanation">
+                    <h3><i class="fas fa-tasks"></i> 多任务处理机制（像餐厅的分工合作）</h3>
+                    <p class="async-intro">
+                        就像餐厅里的分工一样，不同的"员工"同时做不同的事情，提高效率：
+                    </p>
+                    
+                    <div class="restaurant-analogy">
+                        <div class="worker-role">
+                            <div class="worker-icon main-worker">
+                                <i class="fas fa-user-tie"></i>
+                            </div>
+                            <h4>大堂经理（主任务）</h4>
+                            <p>负责接待客户，协调其他员工</p>
+                            <div class="worker-tasks">
+                                <span class="task">接收按键</span>
+                                <span class="task">状态管理</span>
+                                <span class="task">任务协调</span>
+                            </div>
+                        </div>
+                        
+                        <div class="worker-role">
+                            <div class="worker-icon photo-worker">
+                                <i class="fas fa-camera"></i>
+                            </div>
+                            <h4>摄影师（图像任务）</h4>
+                            <p>专门负责拍照和图片处理</p>
+                            <div class="worker-tasks">
+                                <span class="task">拍照</span>
+                                <span class="task">压缩图片</span>
+                                <span class="task">格式转换</span>
+                            </div>
+                        </div>
+                        
+                        <div class="worker-role">
+                            <div class="worker-icon audio-worker">
+                                <i class="fas fa-microphone"></i>
+                            </div>
+                            <h4>录音师（音频任务）</h4>
+                            <p>专门负责录音和声音处理</p>
+                            <div class="worker-tasks">
+                                <span class="task">录音</span>
+                                <span class="task">保存文件</span>
+                                <span class="task">格式转换</span>
+                            </div>
+                        </div>
+                        
+                        <div class="worker-role">
+                            <div class="worker-icon network-worker">
+                                <i class="fas fa-wifi"></i>
+                            </div>
+                            <h4>通信员（网络任务）</h4>
+                            <p>专门负责网络通信和数据传输</p>
+                            <div class="worker-tasks">
+                                <span class="task">发送数据</span>
+                                <span class="task">接收回复</span>
+                                <span class="task">解析结果</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="coordination-explanation">
+                        <h4>🤝 他们是怎么配合的？</h4>
+                        <div class="coordination-methods">
+                            <div class="method-item">
+                                <i class="fas fa-comments"></i>
+                                <div class="method-content">
+                                    <h5>消息传递</h5>
+                                    <p>就像用对讲机交流，"摄影师"告诉"通信员"："照片准备好了！"</p>
+                                </div>
+                            </div>
+                            <div class="method-item">
+                                <i class="fas fa-sort-numeric-up"></i>
+                                <div class="method-content">
+                                    <h5>优先级管理</h5>
+                                    <p>大堂经理优先级最高，客户按键必须立即响应</p>
+                                </div>
+                            </div>
+                            <div class="method-item">
+                                <i class="fas fa-shield-alt"></i>
+                                <div class="method-content">
+                                    <h5>错误隔离</h5>
+                                    <p>如果网络员出错，不会影响摄影师和录音师继续工作</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 学习检查点 -->
+                <div class="checkpoint">
+                    <h4><i class="fas fa-check-circle"></i> 第二小时检查点</h4>
+                    <div class="checkpoint-items">
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>理解软件分层架构就像盖楼房，每层有不同职责</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>掌握从按键到语音播报的8个完整步骤</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>了解GPIO、I2S、Base64、UTF-8等技术术语含义</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>认识4种存储介质的作用（像不同的储物间）</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkpoint-box">
+                            <span>理解多任务处理机制（像餐厅分工合作）</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 继续学习按钮 -->
+        <div class="continue-section">
+            <button class="continue-btn" onclick="window.location.href='hour3.html'">
+                <i class="fas fa-arrow-right"></i> 继续学习第三小时
+            </button>
+        </div>
+    </main>
+
+    <script src="js/script.js"></script>
+</body>
+</html> 
