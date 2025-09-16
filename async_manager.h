@@ -12,7 +12,7 @@
 enum TaskType {
   TASK_PHOTO,
   TASK_SPEECH,
-  TASK_DOUBAO,
+  TASK_QWEN,
   TASK_IDLE
 };
 
@@ -94,7 +94,7 @@ private:
   static void taskManagerTask(void* parameter);
   static void photoTask(void* parameter);
   static void speechTask(void* parameter);
-  static void doubaoTask(void* parameter);
+  static void qwenTask(void* parameter);
   
   // 内部辅助函数
   int findFreeTaskSlot();
@@ -109,7 +109,7 @@ extern AsyncManager asyncManager;
 // 异步API函数
 int async_take_photo(const char* filename);
 int async_speech_recognition();
-int async_doubao_analysis(const char* imagePath, const String& question);
+int async_qwen_analysis(const char* imagePath, const String& question);
 
 // 流式处理函数
 bool stream_base64_encode_to_file(const char* imagePath, const char* outputPath);

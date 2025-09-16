@@ -106,28 +106,29 @@ void camerainit() {
   config.pin_pwdn = PWDN_GPIO_NUM;
   config.pin_reset = RESET_GPIO_NUM;
   config.xclk_freq_hz = 20000000;
-  config.frame_size = FRAMESIZE_UXGA;
-  config.pixel_format = PIXFORMAT_JPEG; // for streaming
+  // Linus式优化 - 平衡画质和传输效率
+  config.frame_size = FRAMESIZE_XGA;     // 降低分辨率：1024x768，足够AI分析
+  config.pixel_format = PIXFORMAT_JPEG;
   config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
   config.fb_location = CAMERA_FB_IN_PSRAM;
-  config.jpeg_quality = 12;
+  config.jpeg_quality = 12;  // 默认质量
   config.fb_count = 1;
   
-  // 根据PSRAM配置相机参数
+  // 根据PSRAM配置相机参数 - 优化传输大小
   if(config.pixel_format == PIXFORMAT_JPEG){
     if(psramFound()){
-      config.jpeg_quality = 6;  // 提高画质 (数值越小画质越好)
+      config.jpeg_quality = 8;   // 提升画质 (10→8) 改善AI分析效果
+      config.frame_size = FRAMESIZE_XGA;  // 1024x768足够AI分析
       config.fb_count = 2;
       config.grab_mode = CAMERA_GRAB_LATEST;
-      Serial.println("检测到PSRAM，使用高质量配置");
+      Serial.println("✅ PSRAM优化配置: XGA分辨率, 提升画质, 改善AI分析");
     } else {
-      config.jpeg_quality = 8;  // 提高画质
+      config.jpeg_quality = 12;  // 标准画质
       config.fb_count = 1;
       config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-      // 当PSRAM不可用时限制帧大小
-      config.frame_size = FRAMESIZE_SVGA;
+      config.frame_size = FRAMESIZE_SVGA;  // 800x600
       config.fb_location = CAMERA_FB_IN_DRAM;
-      Serial.println("未检测到PSRAM，使用标准配置");
+      Serial.println("⚠️ 标准DRAM配置: SVGA分辨率");
     }
   } else {
     // 人脸检测/识别的最佳选项

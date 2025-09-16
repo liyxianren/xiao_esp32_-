@@ -31,11 +31,6 @@ static uint16_t adc_data[AUDIO_DATA_LEN];  // 5秒@16kHz音频数据缓冲区
 #define data_len AUDIO_DATA_LEN
 
 
-
-
-
-
-
 // 优化的I2S采集函数（使用ESP-IDF I2S驱动）
 void optimized_i2s_collect() {
   // 使用ESP-IDF I2S采集方式
@@ -207,7 +202,7 @@ String speech_use() {
   size_t audio_bytes = samples_collected * sizeof(uint16_t);
   
   // 构建URL - 使用PCM直传方式（修正dev_pid为1537）
-  String url = "http://vop.baidu.com/server_api?dev_pid=1537&cuid=ESP32_Speech&token=24.299afffacb0d244dd2648bff8fa72337.2592000.1756190853.282335-118663895";
+  String url = "http://vop.baidu.com/server_api?dev_pid=1537&cuid=ESP32_Speech&token=24.016c3cc507ce0ac7bce5bd5e4c029130.2592000.1760590464.282335-118663895";
   
   http_client.setTimeout(10000);  // 10秒超时
   
@@ -337,6 +332,41 @@ void save_wav_file(const char* mode) {
     Serial.printf("📁 实际文件大小: %d 字节\n", actualSize);
     Serial.printf("📁 预期文件大小: %d 字节\n", sizeof(header) + dataSize);
     Serial.printf("⏱️ 录音时长: %.1f 秒 (16000Hz)\n", (float)data_len / 16000.0);
+    
+    // 创建带时间戳的备份文件，便于质量检查
+    char backup_filename[64];
+    unsigned long timestamp = millis();
+    sprintf(backup_filename, "/backup_audio_%lu.wav", timestamp);
+    
+    // 复制原文件到备份位置
+    File backupFile = SD.open(backup_filename, FILE_WRITE);
+    if (backupFile) {
+      File originalFile = SD.open(filename);
+      if (originalFile) {
+        // 复制文件内容
+        uint8_t copyBuffer[512];
+        while (originalFile.available()) {
+          size_t bytesRead = originalFile.read(copyBuffer, sizeof(copyBuffer));
+          backupFile.write(copyBuffer, bytesRead);
+        }
+        originalFile.close();
+        backupFile.close();
+        Serial.printf("🎙️ 备份音频已保存: %s\n", backup_filename);
+        
+        // 显示音频质量信息
+        Serial.printf("🎵 音频质量信息:\n");
+        Serial.printf("   采样率: 16000 Hz\n");
+        Serial.printf("   位深度: 16 bit\n");
+        Serial.printf("   声道数: 1 (单声道)\n");
+        Serial.printf("   比特率: %.1f kbps\n", (16.0 * 16000) / 1000.0);
+      } else {
+        backupFile.close();
+        Serial.println("❌ 无法读取原音频文件进行备份");
+      }
+    } else {
+      Serial.println("❌ 无法创建备份音频文件");
+    }
+    
   } else {
     Serial.println("❌ 文件验证失败");
   }

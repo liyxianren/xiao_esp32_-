@@ -1,7 +1,7 @@
 #include "async_manager.h"
 #include "camera.h"
 #include "baidu.h"
-#include "doubao.h"
+#include "qwen.h"
 #include "FS.h"
 #include "SD.h"
 #include "mbedtls/base64.h"
@@ -14,7 +14,7 @@ AsyncManager asyncManager;
 static TaskHandle_t taskManagerHandle = NULL;
 static TaskHandle_t photoTaskHandle = NULL;
 static TaskHandle_t speechTaskHandle = NULL;
-static TaskHandle_t doubaoTaskHandle = NULL;
+static TaskHandle_t qwenTaskHandle = NULL;
 
 bool AsyncManager::init() {
   Serial.println("🚀 初始化异步管理器...");
@@ -329,8 +329,8 @@ void AsyncManager::executeTask(AsyncTask* task) {
     case TASK_SPEECH:
       xTaskCreatePinnedToCore(speechTask, "SpeechTask", 8192, task, 1, &taskHandle, 0);
       break;
-    case TASK_DOUBAO:
-      xTaskCreatePinnedToCore(doubaoTask, "DoubaoTask", 12288, task, 1, &taskHandle, 1);
+    case TASK_QWEN:
+      xTaskCreatePinnedToCore(qwenTask, "QwenTask", 12288, task, 1, &taskHandle, 1);
       break;
     default:
       task->status = STATUS_FAILED;
@@ -372,12 +372,12 @@ void AsyncManager::speechTask(void* parameter) {
 }
 
 // 豆包分析任务
-void AsyncManager::doubaoTask(void* parameter) {
+void AsyncManager::qwenTask(void* parameter) {
   AsyncTask* task = (AsyncTask*)parameter;
   
   Serial.printf("🤖 执行豆包分析任务 ID=%d\n", task->taskId);
   
-  String result = doubao_analyze_image(task->filename, task->question);
+  String result = qwen_analyze_image(task->filename, task->question);
   
   task->status = (result.length() > 0 && result != "分析失败") ? STATUS_COMPLETED : STATUS_FAILED;
   task->result = result;
@@ -396,8 +396,8 @@ int async_speech_recognition() {
   return asyncManager.addTask(TASK_SPEECH);
 }
 
-int async_doubao_analysis(const char* imagePath, const String& question) {
-  return asyncManager.addTask(TASK_DOUBAO, imagePath, question);
+int async_qwen_analysis(const char* imagePath, const String& question) {
+  return asyncManager.addTask(TASK_QWEN, imagePath, question);
 }
 
 // 流式Base64编码到文件
