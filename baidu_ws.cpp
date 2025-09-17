@@ -426,8 +426,8 @@ String speech_use_websocket() {
     int chunks_sent = 0;
     size_t total_audio_bytes = 0;
     
-    // 🔧 优化：减少录音时间，提高响应速度
-    for (int chunk = 0; chunk < 15; chunk++) { // 减少到15个块（约2.4秒）
+    // 🔧 调整录音时长为5秒，提供更充分的语音输入时间
+    for (int chunk = 0; chunk < 32; chunk++) { // 32个块（约5.1秒）
         memset(chunk_buffer, 0, sizeof(chunk_buffer));
         
         size_t bytes_read = 0;
@@ -470,8 +470,8 @@ String speech_use_websocket() {
             if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
                 chunks_sent++;
                 // 只在关键进度点显示进度
-                if (chunks_sent % 5 == 0 || chunks_sent == 1) {
-                    Serial.printf("🎙️ 录音进度: %d%%\n", (chunks_sent * 100) / 15);
+                if (chunks_sent % 8 == 0 || chunks_sent == 1) {
+                    Serial.printf("🎙️ 录音进度: %d%%\n", (chunks_sent * 100) / 32);
                 }
                 
                 // 处理识别消息
