@@ -389,10 +389,39 @@ String speech_use_websocket() {
     
     Serial.println("🎤 开始实时音频流传输（160ms分块）...");
     
+    // 🔧 添加实时音频保存到SD卡
+    String debug_filename = "/realtime_debug_" + String(random(10000, 99999)) + ".wav";
+    File debug_file = SD.open(debug_filename, FILE_WRITE);
+    bool save_debug_audio = false;
+    
+    if (debug_file) {
+        Serial.printf("💾 将同步保存实时音频: %s\n", debug_filename.c_str());
+        
+        // 写入WAV文件头（临时，后面会更新）
+        uint8_t wav_header[44] = {
+            'R','I','F','F', 0,0,0,0, 'W','A','V','E',
+            'f','m','t',' ', 16,0,0,0, 1,0, 1,0,  // PCM, 单声道
+            0x40,0x1F,0,0,  // 8000 Hz (临时，后面更新为16000)
+            0x80,0x3E,0,0,  // Byte rate
+            2,0, 16,0,      // Block align, Bits per sample
+            'd','a','t','a', 0,0,0,0
+        };
+        
+        // 设置正确的采样率 (16000 Hz)
+        wav_header[24] = 0x80; wav_header[25] = 0x3E; wav_header[26] = 0x00; wav_header[27] = 0x00; // 16000
+        wav_header[28] = 0x00; wav_header[29] = 0x7D; wav_header[30] = 0x00; wav_header[31] = 0x00; // Byte rate: 32000
+        
+        debug_file.write(wav_header, 44);
+        save_debug_audio = true;
+    } else {
+        Serial.println("⚠️ 无法创建调试音频文件，仅WebSocket传输");
+    }
+    
     // 实时音频流处理
     uint16_t chunk_buffer[WS_CHUNK_SAMPLES];
     unsigned long stream_start = millis();
     int chunks_sent = 0;
+    size_t total_audio_bytes = 0;
     
     // 流式录音和发送（关键创新）
     for (int chunk = 0; chunk < 20; chunk++) { // 最多20个块（3.2秒）
@@ -445,6 +474,12 @@ String speech_use_websocket() {
                 }
             }
             
+            // 🔧 同步保存音频数据到SD卡
+            if (save_debug_audio && debug_file) {
+                debug_file.write((uint8_t*)pcm_buffer, bytes_read);
+                total_audio_bytes += bytes_read;
+            }
+            
             // 发送转换后的PCM数据
             if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
                 chunks_sent++;
@@ -487,6 +522,21 @@ String speech_use_websocket() {
     unsigned long total_time = millis() - stream_start;
     Serial.printf("⏱️ WebSocket识别总耗时: %lu ms\n", total_time);
     Serial.printf("📊 发送音频块数: %d\n", chunks_sent);
+    
+    // 🔧 完成WAV文件保存并更新文件头
+    if (save_debug_audio && debug_file) {
+        // 更新WAV文件头的大小信息
+        debug_file.seek(4);
+        uint32_t file_size = total_audio_bytes + 36;  // 数据大小 + 头部大小 - 8
+        debug_file.write((uint8_t*)&file_size, 4);
+        
+        debug_file.seek(40);  // data chunk size位置
+        debug_file.write((uint8_t*)&total_audio_bytes, 4);
+        
+        debug_file.close();
+        Serial.printf("💾 实时音频已保存: %s (%d bytes)\n", debug_filename.c_str(), total_audio_bytes);
+        Serial.println("🔍 请用此文件与backup_audio_11657.wav对比分析");
+    }
     
     // 断开连接
     ws_asr.disconnect();
