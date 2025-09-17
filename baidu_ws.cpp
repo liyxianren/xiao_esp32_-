@@ -17,9 +17,9 @@ BaiduWebSocketASR ws_asr;
 #define WS_CHUNK_SAMPLES (SAMPLE_RATE * WS_CHUNK_MS / 1000)  // 2560样本
 #define WS_CHUNK_BYTES (WS_CHUNK_SAMPLES * 2)  // 5120字节
 
-// 优化的DMA配置
-#define I2S_DMA_BUF_COUNT 4
-#define I2S_DMA_BUF_LEN 1024
+// 🚀 高性能DMA配置 - 解决8秒采集延迟问题
+#define I2S_DMA_BUF_COUNT 8        // 增加缓冲区数量
+#define I2S_DMA_BUF_LEN 2048       // 增加缓冲区大小
 
 // 动态音频缓冲区
 static uint16_t* audio_buffer = nullptr;
@@ -426,6 +426,11 @@ String speech_use_websocket() {
         int chunks_sent = 0;
         size_t total_audio_bytes = 0;
         
+        // 🚀 性能计时统计
+        unsigned long total_i2s_time = 0;
+        unsigned long total_websocket_time = 0;
+        unsigned long total_processing_time = 0;
+        
         // 音频质量统计
         int16_t max_amplitude = 0;
         int16_t min_amplitude = 0;
@@ -437,7 +442,12 @@ String speech_use_websocket() {
         memset(chunk_buffer, 0, sizeof(chunk_buffer));
         
         size_t bytes_read = 0;
-        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 200); // 增加超时到200ms
+        
+        // 🚀 I2S读取性能计时
+        unsigned long i2s_start = millis();
+        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 50); // 🚀 优化超时到50ms，减少等待时间
+        unsigned long i2s_duration = millis() - i2s_start;
+        total_i2s_time += i2s_duration;
         
         if (result == ESP_OK && bytes_read > 0) {
             // 🔧 关键修复：PDM数据格式转换
@@ -447,7 +457,10 @@ String speech_use_websocket() {
             
             // 音频数据格式转换
             
-                // 🔧 关键修复：去除直流偏移 + PDM数据处理
+                // 🚀 音频处理性能计时
+            unsigned long processing_start = millis();
+            
+            // 🔧 关键修复：去除直流偏移 + PDM数据处理
                 for (size_t i = 0; i < samples; i++) {
                     uint16_t raw_sample = chunk_buffer[i];
                     int16_t sample;
@@ -475,6 +488,8 @@ String speech_use_websocket() {
                     pcm_buffer[i] = sample;
                 }
             
+            unsigned long processing_duration = millis() - processing_start;
+            total_processing_time += processing_duration;
             
             // 🔧 同步保存音频数据到SD卡
             if (save_debug_audio && debug_file) {
@@ -482,8 +497,14 @@ String speech_use_websocket() {
                 total_audio_bytes += bytes_read;
             }
             
+            // 🚀 WebSocket发送性能计时
+            unsigned long websocket_start = millis();
+            bool send_success = ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read);
+            unsigned long websocket_duration = millis() - websocket_start;
+            total_websocket_time += websocket_duration;
+            
             // 发送音频数据
-            if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
+            if (send_success) {
                 chunks_sent++;
                 // 只在关键进度点显示进度
                 if (chunks_sent % 8 == 0 || chunks_sent == 1) {
@@ -531,6 +552,24 @@ String speech_use_websocket() {
             Serial.println("✅ 音频信号强度良好");
         } else {
             Serial.println("💡 音频信号中等强度");
+        }
+        
+        // 🚀 详细性能分析报告
+        unsigned long total_recording_time = millis() - stream_start;
+        Serial.println("🚀 音频采集性能分析:");
+        Serial.printf("   总录音时间: %lu ms\n", total_recording_time);
+        Serial.printf("   I2S读取耗时: %lu ms (%.1f%%)\n", total_i2s_time, (float)total_i2s_time * 100.0 / total_recording_time);
+        Serial.printf("   音频处理耗时: %lu ms (%.1f%%)\n", total_processing_time, (float)total_processing_time * 100.0 / total_recording_time);
+        Serial.printf("   WebSocket发送耗时: %lu ms (%.1f%%)\n", total_websocket_time, (float)total_websocket_time * 100.0 / total_recording_time);
+        Serial.printf("   理论时间: %d ms\n", 32 * 160);
+        Serial.printf("   性能比率: %.1f%% (越接近100%%越好)\n", (float)(32 * 160) * 100.0 / total_recording_time);
+        
+        if (total_i2s_time > total_recording_time * 0.6) {
+            Serial.println("🔍 瓶颈分析: I2S读取延迟严重，可能是DMA缓冲区配置问题");
+        } else if (total_websocket_time > total_recording_time * 0.3) {
+            Serial.println("🔍 瓶颈分析: WebSocket发送延迟较大，可能是网络问题");
+        } else {
+            Serial.println("✅ 各环节性能均衡，配置良好");
         }
     }
     
