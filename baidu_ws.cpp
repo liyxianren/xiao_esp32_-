@@ -303,7 +303,7 @@ String speech_use_websocket_test() {
         return "";
     }
     
-    Serial.println("🎵 发送测试音频数据（模拟"你好"）...");
+    Serial.println("🎵 发送测试音频数据（模拟语音）...");
     
     // 🔧 使用简单的测试音频：低频正弦波模拟语音
     uint16_t test_audio[WS_CHUNK_SAMPLES];
@@ -411,7 +411,7 @@ String speech_use_websocket() {
             // 首次传输时显示原始数据样本
             if (chunks_sent == 0) {
                 Serial.printf("🔍 原始I2S数据样本 (前8个):\n");
-                for (int i = 0; i < min(8, (int)samples); i++) {
+                for (int i = 0; i < (8 < (int)samples ? 8 : (int)samples); i++) {
                     Serial.printf("   [%d]: 0x%04X (%d)\n", i, chunk_buffer[i], (int16_t)chunk_buffer[i]);
                 }
             }
@@ -440,7 +440,7 @@ String speech_use_websocket() {
             // 首次传输时显示转换后数据样本
             if (chunks_sent == 0) {
                 Serial.printf("🔍 转换后PCM数据样本 (前8个):\n");
-                for (int i = 0; i < min(8, (int)samples); i++) {
+                for (int i = 0; i < (8 < (int)samples ? 8 : (int)samples); i++) {
                     Serial.printf("   [%d]: %d\n", i, pcm_buffer[i]);
                 }
             }
