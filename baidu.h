@@ -9,16 +9,45 @@
 #include "FS.h"
 #include "SD.h"
 #include "SPI.h"
+#include <ArduinoWebsockets.h>
 
-// 简化的HTTP语音识别系统
-// 保留内存优化成果，移除复杂的WebSocket架构
+// WebSocket实时语音识别系统 - 解决6秒延迟问题
+// HTTP版本作为稳定备份
 
-// 核心API函数
-void speechinit();                    // 初始化语音识别系统
-String speech_use();                  // 优化的HTTP语音识别
+// 百度WebSocket API认证信息（需要从控制台获取）
+#define BAIDU_WS_URL "wss://vop.baidu.com/realtime_asr"
+#define BAIDU_APP_ID "120089733"  // ←需要用户提供真实的AppID  
+#define BAIDU_API_KEY "k1qQDHVr9374NCzRxxYQMSWj" // ←需要用户提供真实的APIKey
+
+// WebSocket实时识别类
+class BaiduWebSocketASR {
+private:
+    websockets::WebsocketsClient websocket;
+    bool connected;
+    String latest_result;
+    unsigned long connect_start_time;
+    
+public:
+    BaiduWebSocketASR();
+    bool init();
+    bool connect_to_baidu();
+    bool send_start_frame();
+    bool send_audio_frame(uint8_t* audio_data, size_t length);
+    bool send_finish_frame();
+    String get_latest_result();
+    void disconnect();
+    bool is_connected();
+};
+
+// 双模式API函数
+void speechinit();                     // 初始化语音识别系统（HTTP+WebSocket）
+String speech_use_websocket();        // 🚀 WebSocket实时识别（主要方案）
+String speech_use_http();             // 📡 HTTP识别（备用方案）
+String speech_use();                  // 智能选择最佳方案
 void save_wav_file(const char* mode); // 保存WAV文件（调试用）
 
 // 全局变量声明
 extern HTTPClient http_client;
+extern BaiduWebSocketASR ws_asr;
 
 #endif

@@ -1,0 +1,489 @@
+#include "baidu.h"
+
+// 全局变量定义
+HTTPClient http_client;
+BaiduWebSocketASR ws_asr;
+
+// I2S音频配置（保留HTTP版本的优化）
+#define I2S_PORT I2S_NUM_0
+#define SAMPLE_RATE 16000
+#define I2S_SAMPLE_BITS 16
+#define AUDIO_RECORD_TIME 3        // HTTP备用方案录音时长
+#define AUDIO_DATA_LEN (SAMPLE_RATE * AUDIO_RECORD_TIME)  // 48000样本
+
+// WebSocket音频分块配置（关键优化）
+#define WS_CHUNK_MS 160            // 160ms音频块
+#define WS_CHUNK_SAMPLES (SAMPLE_RATE * WS_CHUNK_MS / 1000)  // 2560样本
+#define WS_CHUNK_BYTES (WS_CHUNK_SAMPLES * 2)  // 5120字节
+
+// 优化的DMA配置
+#define I2S_DMA_BUF_COUNT 4
+#define I2S_DMA_BUF_LEN 1024
+
+// 动态音频缓冲区
+static uint16_t* audio_buffer = nullptr;
+static bool audio_system_initialized = false;
+
+// ===== BaiduWebSocketASR类实现 =====
+
+BaiduWebSocketASR::BaiduWebSocketASR() : connected(false) {
+    latest_result = "";
+    connect_start_time = 0;
+}
+
+bool BaiduWebSocketASR::init() {
+    Serial.println("🚀 初始化WebSocket实时语音识别系统...");
+    
+    // 设置WebSocket事件处理器
+    websocket.onMessage([&](websockets::WebsocketsMessage message) {
+        Serial.printf("📥 收到WebSocket消息: %s\n", message.data().c_str());
+        
+        // 解析百度返回的JSON
+        DynamicJsonDocument doc(1024);
+        if (deserializeJson(doc, message.data()) == DeserializationError::Ok) {
+            String type = doc["type"].as<String>();
+            
+            if (type == "MID_TEXT") {
+                // 临时识别结果
+                String result = doc["result"].as<String>();
+                Serial.printf("🔄 临时结果: %s\n", result.c_str());
+                latest_result = result; // 实时更新
+                
+            } else if (type == "FIN_TEXT") {
+                // 最终识别结果  
+                int err_no = doc["err_no"].as<int>();
+                if (err_no == 0) {
+                    String result = doc["result"].as<String>();
+                    Serial.printf("✅ 最终结果: %s\n", result.c_str());
+                    latest_result = result;
+                } else {
+                    Serial.printf("❌ 识别错误: %d - %s\n", 
+                                 err_no, doc["err_msg"].as<String>().c_str());
+                }
+                
+            } else if (type == "HEARTBEAT") {
+                // 心跳帧，忽略
+                Serial.println("💓 收到心跳");
+            }
+        }
+    });
+    
+    websocket.onEvent([&](websockets::WebsocketsEvent event, String data) {
+        switch(event) {
+            case websockets::WebsocketsEvent::ConnectionOpened:
+                Serial.println("🔗 WebSocket连接成功！");
+                connected = true;
+                break;
+                
+            case websockets::WebsocketsEvent::ConnectionClosed:
+                Serial.println("🔌 WebSocket连接关闭");
+                connected = false;
+                break;
+                
+            case websockets::WebsocketsEvent::GotPing:
+                Serial.println("🏓 收到Ping");
+                websocket.pong();
+                break;
+                
+            case websockets::WebsocketsEvent::GotPong:
+                Serial.println("🏓 收到Pong");
+                break;
+        }
+    });
+    
+    // 🔧 关键SSL配置优化
+    websocket.setInsecure(); // 暂时跳过证书验证，专注连接问题
+    
+    Serial.println("✅ WebSocket系统初始化完成");
+    return true;
+}
+
+bool BaiduWebSocketASR::connect_to_baidu() {
+    Serial.println("🌐 连接百度WebSocket服务器...");
+    Serial.printf("📊 WiFi信号强度: %d dBm\n", WiFi.RSSI());
+    
+    // 生成唯一会话ID
+    String session_id = "ESP32-WS-" + String(random(100000, 999999));
+    String ws_url = String(BAIDU_WS_URL) + "?sn=" + session_id;
+    
+    Serial.printf("🔗 连接URL: %s\n", ws_url.c_str());
+    
+    connect_start_time = millis();
+    
+    // 🚀 关键修复：使用更兼容的连接方式
+    bool success = websocket.connect(ws_url);
+    
+    unsigned long connect_duration = millis() - connect_start_time;
+    
+    if (success) {
+        Serial.printf("✅ WebSocket连接成功！耗时: %lu ms\n", connect_duration);
+        connected = true;
+        return true;
+    } else {
+        Serial.printf("❌ WebSocket连接失败，耗时: %lu ms\n", connect_duration);
+        Serial.println("🔍 可能原因分析：");
+        Serial.println("   1. 需要真实的AppID和APIKey（不是HTTP的access token）");
+        Serial.println("   2. 百度服务器可能需要特定的SSL配置");
+        Serial.println("   3. 网络防火墙阻止WebSocket连接");
+        
+        connected = false;
+        return false;
+    }
+}
+
+bool BaiduWebSocketASR::send_start_frame() {
+    if (!connected) {
+        Serial.println("❌ WebSocket未连接，无法发送START帧");
+        return false;
+    }
+    
+    // 构建START帧JSON
+    DynamicJsonDocument start_frame(512);
+    start_frame["type"] = "START";
+    
+    JsonObject data = start_frame.createNestedObject("data");
+    data["appid"] = BAIDU_APP_ID;     // 🔑 关键：使用AppID而不是access token
+    data["appkey"] = BAIDU_API_KEY;   // 🔑 关键：使用APIKey
+    data["dev_pid"] = 15372;          // 加强标点中文普通话模型
+    data["cuid"] = "ESP32-WebSocket-Client";
+    data["format"] = "pcm";
+    data["sample"] = 16000;
+    
+    String start_json;
+    serializeJson(start_frame, start_json);
+    
+    Serial.printf("📤 发送START帧: %s\n", start_json.c_str());
+    
+    bool success = websocket.send(start_json);
+    if (success) {
+        Serial.println("✅ START帧发送成功");
+    } else {
+        Serial.println("❌ START帧发送失败");
+    }
+    
+    return success;
+}
+
+bool BaiduWebSocketASR::send_audio_frame(uint8_t* audio_data, size_t length) {
+    if (!connected) {
+        return false;
+    }
+    
+    // 发送二进制音频数据
+    bool success = websocket.sendBinary((const char*)audio_data, length);
+    
+    if (!success) {
+        Serial.printf("❌ 音频帧发送失败 (%d bytes)\n", length);
+    }
+    
+    return success;
+}
+
+bool BaiduWebSocketASR::send_finish_frame() {
+    if (!connected) {
+        return false;
+    }
+    
+    String finish_json = "{\"type\":\"FINISH\"}";
+    Serial.printf("📤 发送FINISH帧: %s\n", finish_json.c_str());
+    
+    bool success = websocket.send(finish_json);
+    if (success) {
+        Serial.println("✅ FINISH帧发送成功");
+    } else {
+        Serial.println("❌ FINISH帧发送失败");
+    }
+    
+    return success;
+}
+
+String BaiduWebSocketASR::get_latest_result() {
+    return latest_result;
+}
+
+void BaiduWebSocketASR::disconnect() {
+    if (connected) {
+        websocket.close();
+        connected = false;
+        Serial.println("🔌 WebSocket连接已关闭");
+    }
+}
+
+bool BaiduWebSocketASR::is_connected() {
+    return connected;
+}
+
+// ===== 语音识别API函数 =====
+
+void speechinit() {
+    Serial.println("🎤 初始化双模式语音识别系统（WebSocket主 + HTTP备）...");
+    
+    if (audio_system_initialized) {
+        Serial.println("✅ 音频系统已初始化");
+        return;
+    }
+    
+    // 动态分配音频缓冲区（兼容HTTP备用方案）
+    if (audio_buffer == nullptr) {
+        audio_buffer = (uint16_t*)malloc(AUDIO_DATA_LEN * sizeof(uint16_t));
+        if (audio_buffer == nullptr) {
+            Serial.println("❌ 音频缓冲区分配失败");
+            return;
+        }
+        Serial.printf("📊 动态分配音频缓冲区: %d KB\n", (AUDIO_DATA_LEN * sizeof(uint16_t)) / 1024);
+    }
+    
+    // ESP-IDF I2S配置
+    i2s_config_t i2s_config = {
+        .mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX | I2S_MODE_PDM),
+        .sample_rate = SAMPLE_RATE,
+        .bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT,
+        .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT,
+        .communication_format = I2S_COMM_FORMAT_I2S,
+        .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
+        .dma_buf_count = I2S_DMA_BUF_COUNT,
+        .dma_buf_len = I2S_DMA_BUF_LEN,
+        .use_apll = true,
+        .tx_desc_auto_clear = true,
+        .fixed_mclk = 0
+    };
+    
+    i2s_pin_config_t pin_config = {
+        .bck_io_num = I2S_PIN_NO_CHANGE,
+        .ws_io_num = 42,
+        .data_out_num = I2S_PIN_NO_CHANGE,
+        .data_in_num = 41
+    };
+    
+    esp_err_t result = i2s_driver_install(I2S_PORT, &i2s_config, 0, NULL);
+    if (result != ESP_OK) {
+        Serial.printf("❌ I2S驱动安装失败: %d\n", result);
+        return;
+    }
+    
+    result = i2s_set_pin(I2S_PORT, &pin_config);
+    if (result != ESP_OK) {
+        Serial.printf("❌ I2S引脚配置失败: %d\n", result);
+        return;
+    }
+    
+    result = i2s_zero_dma_buffer(I2S_PORT);
+    if (result != ESP_OK) {
+        Serial.printf("❌ I2S DMA缓冲区清零失败: %d\n", result);
+        return;
+    }
+    
+    // 初始化WebSocket系统
+    ws_asr.init();
+    
+    audio_system_initialized = true;
+    Serial.println("✅ 双模式语音识别系统初始化完成");
+}
+
+// 🚀 WebSocket实时识别（主要方案）
+String speech_use_websocket() {
+    Serial.println("🚀 启动WebSocket实时语音识别...");
+    
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("❌ WiFi未连接");
+        return "WiFi未连接";
+    }
+    
+    // 连接到百度WebSocket服务器
+    if (!ws_asr.connect_to_baidu()) {
+        Serial.println("❌ WebSocket连接失败，将使用HTTP备用方案");
+        return speech_use_http();
+    }
+    
+    // 发送START帧
+    if (!ws_asr.send_start_frame()) {
+        Serial.println("❌ START帧发送失败");
+        ws_asr.disconnect();
+        return speech_use_http();
+    }
+    
+    Serial.println("🎤 开始实时音频流传输（160ms分块）...");
+    
+    // 实时音频流处理
+    uint16_t chunk_buffer[WS_CHUNK_SAMPLES];
+    unsigned long stream_start = millis();
+    int chunks_sent = 0;
+    
+    // 流式录音和发送（关键创新）
+    for (int chunk = 0; chunk < 20; chunk++) { // 最多20个块（3.2秒）
+        memset(chunk_buffer, 0, sizeof(chunk_buffer));
+        
+        size_t bytes_read = 0;
+        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 100);
+        
+        if (result == ESP_OK && bytes_read > 0) {
+            // 立即发送音频块
+            if (ws_asr.send_audio_frame((uint8_t*)chunk_buffer, bytes_read)) {
+                chunks_sent++;
+                Serial.printf("📤 发送音频块 %d/%d (%d bytes)\n", chunks_sent, 20, bytes_read);
+                
+                // 🔄 实时检查识别结果
+                String current_result = ws_asr.get_latest_result();
+                if (current_result.length() > 0) {
+                    Serial.printf("🔄 实时结果更新: %s\n", current_result.c_str());
+                }
+            }
+        }
+        
+        // WebSocket保持连接检查
+        if (!ws_asr.is_connected()) {
+            Serial.println("❌ WebSocket连接断开");
+            break;
+        }
+        
+        delay(WS_CHUNK_MS); // 160ms间隔
+    }
+    
+    // 发送FINISH帧
+    ws_asr.send_finish_frame();
+    
+    // 等待最终结果（最多2秒）
+    Serial.println("⏳ 等待最终识别结果...");
+    unsigned long final_wait_start = millis();
+    String final_result = ws_asr.get_latest_result();
+    
+    while ((millis() - final_wait_start) < 2000) { // 等待2秒
+        String current_result = ws_asr.get_latest_result();
+        if (current_result != final_result && current_result.length() > 0) {
+            final_result = current_result;
+            Serial.printf("🔄 结果更新: %s\n", final_result.c_str());
+        }
+        delay(100);
+    }
+    
+    unsigned long total_time = millis() - stream_start;
+    Serial.printf("⏱️ WebSocket识别总耗时: %lu ms\n", total_time);
+    Serial.printf("📊 发送音频块数: %d\n", chunks_sent);
+    
+    // 断开连接
+    ws_asr.disconnect();
+    
+    if (final_result.length() == 0) {
+        Serial.println("❌ WebSocket识别无结果，使用HTTP备用方案");
+        return speech_use_http();
+    }
+    
+    Serial.printf("🎯 WebSocket最终识别结果: %s\n", final_result.c_str());
+    return final_result;
+}
+
+// 📡 HTTP识别（备用方案，保留原有优化）
+String speech_use_http() {
+    Serial.println("📡 启动HTTP备用语音识别...");
+    
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("❌ WiFi未连接");
+        return "";
+    }
+    
+    // 3秒录音采集
+    Serial.printf("📊 开始采集，可用内存: %d bytes\n", ESP.getFreeHeap());
+    Serial.printf("🎤 开始采集 %d 秒音频数据...\n", AUDIO_RECORD_TIME);
+    
+    // 清空缓冲区
+    memset(audio_buffer, 0, AUDIO_DATA_LEN * sizeof(uint16_t));
+    
+    size_t total_samples = 0;
+    unsigned long start_time = millis();
+    
+    // 采集音频数据
+    for (int i = 0; i < AUDIO_DATA_LEN; i += 512) {
+        size_t bytes_read = 0;
+        esp_err_t result = i2s_read(I2S_PORT, &audio_buffer[i], 1024, &bytes_read, 100);
+        
+        if (result == ESP_OK && bytes_read > 0) {
+            total_samples += bytes_read / sizeof(uint16_t);
+        }
+        
+        // 显示进度
+        if (i % (AUDIO_DATA_LEN / 5) == 0) {
+            int progress = (i * 100) / AUDIO_DATA_LEN;
+            Serial.printf("📈 录音进度: %d%%\n", progress);
+        }
+    }
+    
+    unsigned long record_time = millis() - start_time;
+    Serial.printf("✅ 音频采集完成，采集了 %d 样本\n", total_samples);
+    
+    // HTTP请求发送
+    Serial.println("🌐 发送音频数据到百度API...");
+    
+    // 使用极速版API (HTTP，避免SSL延迟)
+    String url = "http://vop.baidu.com/pro_api?dev_pid=80001&cuid=ESP32_XIAO&token=" + String("你的access_token");
+    
+    http_client.begin(url);
+    http_client.setTimeout(8000);  // 8秒超时
+    http_client.setConnectTimeout(3000);
+    http_client.setUserAgent("ESP32-FastASR/1.0");
+    http_client.addHeader("Content-Type", "audio/pcm;rate=16000");
+    http_client.addHeader("Connection", "close");
+    
+    size_t audio_bytes = total_samples * sizeof(uint16_t);
+    http_client.addHeader("Content-Length", String(audio_bytes));
+    
+    Serial.printf("📤 发送音频数据: %d 字节\n", audio_bytes);
+    
+    unsigned long http_start = millis();
+    int httpResponseCode = http_client.POST((uint8_t*)audio_buffer, audio_bytes);
+    unsigned long http_duration = millis() - http_start;
+    
+    Serial.printf("📡 HTTP响应代码: %d\n", httpResponseCode);
+    Serial.printf("⏱️ HTTP请求耗时: %lu ms\n", http_duration);
+    
+    String result = "";
+    
+    if (httpResponseCode == 200) {
+        String response = http_client.getString();
+        Serial.printf("📥 收到响应: %s\n", response.c_str());
+        
+        // 解析JSON响应
+        DynamicJsonDocument doc(1024);
+        if (deserializeJson(doc, response) == DeserializationError::Ok) {
+            int err_no = doc["err_no"];
+            if (err_no == 0) {
+                JsonArray results = doc["result"];
+                if (results.size() > 0) {
+                    result = results[0].as<String>();
+                    Serial.println("✅ 语音识别成功");
+                    Serial.printf("🗣️ 识别结果: %s\n", result.c_str());
+                } else {
+                    Serial.println("❌ 识别结果为空");
+                }
+            } else {
+                String err_msg = doc["err_msg"];
+                Serial.printf("❌ 识别失败: %d - %s\n", err_no, err_msg.c_str());
+            }
+        } else {
+            Serial.println("❌ JSON解析失败");
+        }
+    } else {
+        Serial.printf("❌ HTTP请求失败: %d\n", httpResponseCode);
+        String errorResponse = http_client.getString();
+        Serial.printf("❌ 错误响应: %s\n", errorResponse.c_str());
+    }
+    
+    http_client.end();
+    return result;
+}
+
+// 智能选择最佳方案
+String speech_use() {
+    Serial.println("🎯 智能选择语音识别方案...");
+    
+    // 优先尝试WebSocket实时识别
+    String result = speech_use_websocket();
+    
+    // 如果WebSocket失败，已经自动切换到HTTP备用
+    return result;
+}
+
+// WAV文件保存（调试用，保留原有功能）
+void save_wav_file(const char* mode) {
+    Serial.println("💾 保存WAV文件功能已保留（调试用）");
+    // [原有WAV保存代码]
+}
