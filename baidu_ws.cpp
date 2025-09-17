@@ -445,33 +445,31 @@ String speech_use_websocket() {
                 }
             }
             
-            // PDM数据处理：多种格式转换尝试
-            for (size_t i = 0; i < samples; i++) {
-                uint16_t raw_sample = chunk_buffer[i];
-                int16_t sample;
-                
-                // 🔧 方案1：直接转换（当前尝试）
-                sample = (int16_t)raw_sample;
-                
-                // 🔧 方案2：如果上面不工作，尝试位移（常见的ESP32 PDM问题）
-                // sample = (int16_t)(raw_sample >> 1);  // 右移1位
-                // sample = (int16_t)(raw_sample << 1);  // 左移1位
-                
-                // 🔧 方案3：如果还不工作，尝试字节交换（big-endian转little-endian）  
-                // sample = (int16_t)((raw_sample << 8) | (raw_sample >> 8));
-                
-                // 🔧 方案4：符号扩展处理
-                // if (sample > 0x7FFF) sample = sample - 0x10000;
-                
-                pcm_buffer[i] = sample;
-            }
+                // 🔧 关键修复：去除直流偏移 + PDM数据处理
+                for (size_t i = 0; i < samples; i++) {
+                    uint16_t raw_sample = chunk_buffer[i];
+                    int16_t sample;
+                    
+                    // 🚨 Linus式修复：去除1500的直流偏移（基于分析结果1472，取整数1500）
+                    sample = (int16_t)raw_sample - 1500;
+                    
+                    // 🔧 可选增强：如果信号太弱，可以放大（当前先测试去偏移效果）
+                    // sample = sample * 2;  // 如果需要放大，取消注释
+                    
+                    // 🔧 备用方案（如果上面不工作，尝试其他转换）
+                    // sample = (int16_t)(raw_sample >> 1) - 750;   // 位移+去偏移
+                    // sample = (int16_t)((raw_sample << 8) | (raw_sample >> 8)) - 1500; // 字节交换+去偏移
+                    
+                    pcm_buffer[i] = sample;
+                }
             
             // 首次传输时显示转换后数据样本
             if (chunks_sent == 0) {
-                Serial.printf("🔍 转换后PCM数据样本 (前8个):\n");
+                Serial.printf("🔍 去除直流偏移后PCM数据样本 (前8个):\n");
                 for (int i = 0; i < (8 < (int)samples ? 8 : (int)samples); i++) {
-                    Serial.printf("   [%d]: %d\n", i, pcm_buffer[i]);
+                    Serial.printf("   [%d]: %d (原始:%d, -1500=%d)\n", i, pcm_buffer[i], chunk_buffer[i], (int)chunk_buffer[i] - 1500);
                 }
+                Serial.println("🎯 修复目标：去除1472的直流偏移，恢复语音的零点特征");
             }
             
             // 🔧 同步保存音频数据到SD卡
