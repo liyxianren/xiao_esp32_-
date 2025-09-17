@@ -420,11 +420,17 @@ String speech_use_websocket() {
         Serial.println("⚠️ 无法创建调试音频文件，仅WebSocket传输");
     }
     
-    // 实时音频流处理
-    uint16_t chunk_buffer[WS_CHUNK_SAMPLES];
-    unsigned long stream_start = millis();
-    int chunks_sent = 0;
-    size_t total_audio_bytes = 0;
+        // 实时音频流处理
+        uint16_t chunk_buffer[WS_CHUNK_SAMPLES];
+        unsigned long stream_start = millis();
+        int chunks_sent = 0;
+        size_t total_audio_bytes = 0;
+        
+        // 音频质量统计
+        int16_t max_amplitude = 0;
+        int16_t min_amplitude = 0;
+        long amplitude_sum = 0;
+        int total_samples = 0;
     
     // 🔧 调整录音时长为5秒，提供更充分的语音输入时间
     for (int chunk = 0; chunk < 32; chunk++) { // 32个块（约5.1秒）
@@ -449,8 +455,18 @@ String speech_use_websocket() {
                     // 🚨 Linus式修复：去除1500的直流偏移（基于分析结果1472，取整数1500）
                     sample = (int16_t)raw_sample - 1500;
                     
-                    // 🔧 可选增强：如果信号太弱，可以放大（当前先测试去偏移效果）
-                    // sample = sample * 2;  // 如果需要放大，取消注释
+                    // 🔧 关键修复：启用音频增益放大，解决-3005"无有效语音"错误
+                    sample = sample * 3;  // 3倍放大，确保百度服务器能检测到语音信号
+                    
+                    // 🛡️ 防止溢出：限制在int16_t范围内
+                    if (sample > 32767) sample = 32767;
+                    if (sample < -32768) sample = -32768;
+                    
+                    // 📊 音频质量统计
+                    if (sample > max_amplitude) max_amplitude = sample;
+                    if (sample < min_amplitude) min_amplitude = sample;
+                    amplitude_sum += abs(sample);
+                    total_samples++;
                     
                     // 🔧 备用方案（如果上面不工作，尝试其他转换）
                     // sample = (int16_t)(raw_sample >> 1) - 750;   // 位移+去偏移
@@ -497,6 +513,26 @@ String speech_use_websocket() {
     
     // 发送FINISH帧
     ws_asr.send_finish_frame();
+    
+    // 📊 显示音频质量报告
+    if (total_samples > 0) {
+        int avg_amplitude = amplitude_sum / total_samples;
+        Serial.println("📊 音频质量报告:");
+        Serial.printf("   最大振幅: %d\n", max_amplitude);
+        Serial.printf("   最小振幅: %d\n", min_amplitude);
+        Serial.printf("   平均振幅: %d\n", avg_amplitude);
+        Serial.printf("   动态范围: %d\n", max_amplitude - min_amplitude);
+        Serial.printf("   样本总数: %d\n", total_samples);
+        
+        // 音频质量判断
+        if (avg_amplitude < 500) {
+            Serial.println("⚠️ 警告: 音频信号较弱，可能影响识别效果");
+        } else if (avg_amplitude > 5000) {
+            Serial.println("✅ 音频信号强度良好");
+        } else {
+            Serial.println("💡 音频信号中等强度");
+        }
+    }
     
     // 等待最终结果（最多2秒）
     Serial.println("⏳ 等待最终识别结果...");
