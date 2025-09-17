@@ -180,9 +180,15 @@ void loop() {
       
       Serial.printf("📷 结果: %s\n", analysisResult.c_str());
       
-      // TTS播报结果（通过串口输出，TTS模块会处理）
+      // TTS播报结果 - 使用完整的QWEN→TTS流程
       if (analysisResult.length() > 0 && analysisResult != "分析失败") {
-        Serial.println("TTS:" + analysisResult);  // TTS模块监听此格式输出
+        Serial.println("🔊 开始TTS播报...");
+        bool tts_success = process_qwen_to_tts(analysisResult);
+        if (tts_success) {
+          Serial.println("✅ TTS播报启动成功");
+        } else {
+          Serial.println("❌ TTS播报启动失败");
+        }
       }
       
       imageCount++;  // 更新图片计数

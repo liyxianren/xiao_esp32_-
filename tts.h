@@ -25,6 +25,7 @@ enum TTSStatus {
   TTS_SENDING,
   TTS_ERROR
 };
+-
 
 /**
  * TTS模块初始化
@@ -101,5 +102,16 @@ TTSStatus tts_get_status();
  * 重置TTS模块状态
  */
 void tts_reset();
+
+/**
+ * 处理QWEN分析结果并通过TTS播报
+ * 完整流程：UTF8→GB2312→组包→发送
+ * @param qwen_result QWEN分析结果（UTF-8编码）
+ * @return 处理是否成功
+ */
+bool process_qwen_to_tts(const String& qwen_result);
+
+// 外部访问软件串口对象
+extern SoftwareSerial ttsSerial;
 
 #endif // TTS_H

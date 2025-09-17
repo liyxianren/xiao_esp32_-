@@ -355,3 +355,68 @@ void send_tts_packet(const uint8_t* packet_data, int packet_length) {
   Serial.println("[TTS] TTS数据包发送完成，共发送 " + String(packet_length) + " 字节");
   Serial.println("[TTS] 数据包已通过D2(TX)发送到TTS模块");
 }
+
+/**
+ * 处理QWEN分析结果并通过TTS播报
+ * 完整流程：UTF8→GB2312→组包→发送
+ */
+bool process_qwen_to_tts(const String& qwen_result) {
+  if (qwen_result.length() == 0) {
+    Serial.println("[TTS] 警告: QWEN结果为空，跳过TTS处理");
+    return false;
+  }
+  
+  // 检查是否为失败结果，这些不需要TTS播报
+  if (qwen_result == "分析失败" || 
+      qwen_result == "WiFi未连接" || 
+      qwen_result == "音频质量不足") {
+    Serial.printf("[TTS] 跳过TTS播报: %s\n", qwen_result.c_str());
+    return false;
+  }
+  
+  Serial.println("🔊 [TTS] 开始处理QWEN结果到TTS的完整流程...");
+  Serial.printf("[TTS] QWEN结果: %s\n", qwen_result.c_str());
+  Serial.printf("[TTS] 结果长度: %d 字符\n", qwen_result.length());
+  
+  // 步骤1: UTF8→GB2312转换
+  uint8_t gb2312_buffer[GB2312_BUFFER_SIZE];
+  int gb2312_length = utf8_to_gb2312(qwen_result.c_str(), gb2312_buffer, GB2312_BUFFER_SIZE);
+  
+  if (gb2312_length <= 0) {
+    Serial.println("[TTS] ❌ UTF8→GB2312转换失败");
+    return false;
+  }
+  
+  Serial.printf("[TTS] ✅ UTF8→GB2312转换成功，长度: %d 字节\n", gb2312_length);
+  print_gb2312_hex(gb2312_buffer, gb2312_length);
+  
+  // 步骤2: 构建TTS数据包
+  uint8_t packet_buffer[TTS_BUFFER_SIZE];
+  int packet_length = build_tts_packet(gb2312_buffer, gb2312_length, packet_buffer, TTS_BUFFER_SIZE);
+  
+  if (packet_length <= 0) {
+    Serial.println("[TTS] ❌ TTS数据包构建失败");
+    return false;
+  }
+  
+  Serial.printf("[TTS] ✅ TTS数据包构建成功，长度: %d 字节\n", packet_length);
+  
+  // 显示数据包内容（用于调试）
+  Serial.print("[TTS] 📦 TTS数据包内容: ");
+  for (int i = 0; i < packet_length; i++) {
+    if (packet_buffer[i] < 0x10) {
+      Serial.print("0");
+    }
+    Serial.print(packet_buffer[i], HEX);
+    Serial.print(" ");
+  }
+  Serial.println();
+  
+  // 步骤3: 发送TTS数据包
+  send_tts_packet(packet_buffer, packet_length);
+  
+  Serial.println("[TTS] 🎉 QWEN→TTS完整流程处理成功！");
+  Serial.println("[TTS] 💬 TTS模块应该开始播报语音...");
+  
+  return true;
+}
