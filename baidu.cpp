@@ -165,31 +165,46 @@ String speech_use() {
   // 计算音频数据字节数
   size_t audio_bytes = AUDIO_DATA_LEN * sizeof(uint16_t);
   
-  // 使用极速版API（2倍速度提升+15%准确率）
-  String url = "https://vop.baidu.com/pro_api?dev_pid=80001&cuid=ESP32_Speech&token=24.eefe4b3b0840f70397d53b3dbb9841eb.2592000.1760605676.282335-118663895";
+  // 【性能优化】使用HTTP而不是HTTPS，避免SSL握手延迟
+  String url = "http://vop.baidu.com/pro_api?dev_pid=80001&cuid=ESP32_Speech&token=24.eefe4b3b0840f70397d53b3dbb9841eb.2592000.1760605676.282335-118663895";
   
-  http_client.setTimeout(8000);   // 8秒超时（极速版响应更快）
+  Serial.printf("🔗 连接URL: %s\n", url.c_str());
+  Serial.printf("📊 网络状态: WiFi强度 %d dBm\n", WiFi.RSSI());
   
+  unsigned long start_time = millis();
+  http_client.setTimeout(8000);   // 8秒超时
+  
+  Serial.println("⏱️ 开始HTTP初始化...");
   if (!http_client.begin(url)) {
     Serial.println("❌ HTTP客户端初始化失败");
     return "HTTP初始化失败";
   }
+  Serial.printf("✅ HTTP初始化完成，耗时: %lu ms\n", millis() - start_time);
   
   // 设置请求头
   http_client.addHeader("Content-Type", "audio/pcm;rate=16000");
   http_client.addHeader("Accept", "application/json");
+  http_client.addHeader("User-Agent", "ESP32-ASR/1.0");
   
   // 发送PCM音频数据
   Serial.printf("📤 发送音频数据: %d 字节\n", audio_bytes);
+  Serial.printf("⏱️ 开始POST请求 (时刻: %lu ms)\n", millis());
+  
+  unsigned long post_start = millis();
   int httpCode = http_client.POST((uint8_t*)audio_buffer, audio_bytes);
+  unsigned long post_duration = millis() - post_start;
   
   String result = "识别失败";
   
-  Serial.printf("📡 HTTP响应代码: %d\n", httpCode);
+  Serial.printf("📡 HTTP响应代码: %d (耗时: %lu ms)\n", httpCode, post_duration);
   
   if (httpCode == HTTP_CODE_OK || httpCode == 200) {
+    Serial.println("⏱️ 开始接收响应数据...");
+    unsigned long response_start = millis();
     String response = http_client.getString();
-    Serial.printf("📥 收到响应: %s\n", response.c_str());
+    unsigned long response_duration = millis() - response_start;
+    
+    Serial.printf("📥 收到响应 (接收耗时: %lu ms): %s\n", response_duration, response.c_str());
     
     // 解析JSON响应
     DynamicJsonDocument jsonDoc(1024);
@@ -223,6 +238,10 @@ String speech_use() {
   }
   
   http_client.end();
+  
+  unsigned long total_duration = millis() - start_time;
+  Serial.printf("⏱️ 语音识别总耗时: %lu ms\n", total_duration);
+  Serial.printf("📊 性能分析: HTTP初始化 + POST请求(%lu ms) = 网络总耗时\n", post_duration);
   Serial.printf("🗣️ 识别结果: %s\n", result.c_str());
   
   return result;
