@@ -37,8 +37,6 @@ bool BaiduWebSocketASR::init() {
     
     // 设置WebSocket事件处理器
     websocket.onMessage([&](websockets::WebsocketsMessage message) {
-        Serial.printf("📥 收到WebSocket消息: %s\n", message.data().c_str());
-        
         // 解析百度返回的JSON
         DynamicJsonDocument doc(1024);
         if (deserializeJson(doc, message.data()) == DeserializationError::Ok) {
@@ -47,7 +45,6 @@ bool BaiduWebSocketASR::init() {
             if (type == "MID_TEXT") {
                 // 临时识别结果
                 String result = doc["result"].as<String>();
-                Serial.printf("🔄 临时结果: %s\n", result.c_str());
                 latest_result = result; // 实时更新
                 
             } else if (type == "FIN_TEXT") {
@@ -55,17 +52,13 @@ bool BaiduWebSocketASR::init() {
                 int err_no = doc["err_no"].as<int>();
                 if (err_no == 0) {
                     String result = doc["result"].as<String>();
-                    Serial.printf("✅ 最终结果: %s\n", result.c_str());
                     latest_result = result;
                 } else {
                     Serial.printf("❌ 识别错误: %d - %s\n", 
                                  err_no, doc["err_msg"].as<String>().c_str());
                 }
-                
-            } else if (type == "HEARTBEAT") {
-                // 心跳帧，忽略
-                Serial.println("💓 收到心跳");
             }
+            // 心跳帧静默处理，不输出
         }
     });
     
@@ -397,8 +390,7 @@ String speech_use_websocket() {
         return speech_use_http();
     }
     
-    Serial.println("🎤 开始实时音频流传输...");
-    Serial.println("💡 注意：总时长包含I2S录音(较慢) + WebSocket传输 + 百度识别处理");
+    Serial.println("🎤 开始录音识别...");
     
     // 🔧 添加实时音频保存到SD卡
     String debug_filename = "/realtime_debug_" + String(random(10000, 99999)) + ".wav";
@@ -447,14 +439,7 @@ String speech_use_websocket() {
             int16_t* pcm_buffer = (int16_t*)chunk_buffer;
             size_t samples = bytes_read / sizeof(uint16_t);
             
-            // 🔧 ESP32 PDM数据格式转换和调试
-            // 首次传输时显示原始数据样本
-            if (chunks_sent == 0) {
-                Serial.printf("🔍 原始I2S数据样本 (前8个):\n");
-                for (int i = 0; i < (8 < (int)samples ? 8 : (int)samples); i++) {
-                    Serial.printf("   [%d]: 0x%04X (%d)\n", i, chunk_buffer[i], (int16_t)chunk_buffer[i]);
-                }
-            }
+            // 音频数据格式转换
             
                 // 🔧 关键修复：去除直流偏移 + PDM数据处理
                 for (size_t i = 0; i < samples; i++) {
@@ -474,14 +459,6 @@ String speech_use_websocket() {
                     pcm_buffer[i] = sample;
                 }
             
-            // 首次传输时显示转换后数据样本
-            if (chunks_sent == 0) {
-                Serial.printf("🔍 去除直流偏移后PCM数据样本 (前8个):\n");
-                for (int i = 0; i < (8 < (int)samples ? 8 : (int)samples); i++) {
-                    Serial.printf("   [%d]: %d (原始:%d, -1500=%d)\n", i, pcm_buffer[i], chunk_buffer[i], (int)chunk_buffer[i] - 1500);
-                }
-                Serial.println("🎯 修复目标：去除1472的直流偏移，恢复语音的零点特征");
-            }
             
             // 🔧 同步保存音频数据到SD卡
             if (save_debug_audio && debug_file) {
@@ -489,19 +466,22 @@ String speech_use_websocket() {
                 total_audio_bytes += bytes_read;
             }
             
-            // 发送转换后的PCM数据
+            // 发送音频数据
             if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
                 chunks_sent++;
-                Serial.printf("📤 发送音频块 %d/15 (%d bytes, %d samples)\n", chunks_sent, bytes_read, samples);
+                // 只在关键进度点显示进度
+                if (chunks_sent % 5 == 0 || chunks_sent == 1) {
+                    Serial.printf("🎙️ 录音进度: %d%%\n", (chunks_sent * 100) / 15);
+                }
                 
-            // 🔄 关键修复：主动处理WebSocket消息
-            ws_asr.poll_messages();  // 让WebSocket客户端处理接收到的消息
-            
-            // 实时检查识别结果
-            String current_result = ws_asr.get_latest_result();
-            if (current_result.length() > 0) {
-                Serial.printf("🔄 实时结果更新: %s\n", current_result.c_str());
-            }
+                // 处理识别消息
+                ws_asr.poll_messages();
+                
+                // 显示实时识别结果
+                String current_result = ws_asr.get_latest_result();
+                if (current_result.length() > 0) {
+                    Serial.printf("🔄 识别中: %s\n", current_result.c_str());
+                }
             }
         }
         
@@ -536,22 +516,17 @@ String speech_use_websocket() {
     }
     
     unsigned long total_time = millis() - stream_start;
-    Serial.printf("⏱️ WebSocket整个流程耗时: %lu ms (包含I2S录音+传输+识别)\n", total_time);
-    Serial.printf("📊 实际发送音频块数: %d/15 (约 %.1f秒音频)\n", chunks_sent, chunks_sent * 0.16f);
+    Serial.printf("⏱️ 识别完成，耗时: %.1f秒\n", total_time / 1000.0f);
     
-    // 🔧 完成WAV文件保存并更新文件头
+    // 完成音频文件保存
     if (save_debug_audio && debug_file) {
-        // 更新WAV文件头的大小信息
+        // 更新WAV文件头
         debug_file.seek(4);
-        uint32_t file_size = total_audio_bytes + 36;  // 数据大小 + 头部大小 - 8
+        uint32_t file_size = total_audio_bytes + 36;
         debug_file.write((uint8_t*)&file_size, 4);
-        
-        debug_file.seek(40);  // data chunk size位置
+        debug_file.seek(40);
         debug_file.write((uint8_t*)&total_audio_bytes, 4);
-        
         debug_file.close();
-        Serial.printf("💾 实时音频已保存: %s (%d bytes)\n", debug_filename.c_str(), total_audio_bytes);
-        Serial.println("🔍 请用此文件与backup_audio_11657.wav对比分析");
     }
     
     // 断开连接

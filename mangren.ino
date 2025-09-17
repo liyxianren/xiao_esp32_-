@@ -31,10 +31,9 @@ const unsigned long CLEANUP_INTERVAL = 1800000; // 30分钟 = 1800000毫秒
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("🚀 盲人视觉辅助系统启动 - Linus式简洁版本");
+  Serial.println("🚀 盲人视觉辅助系统启动");
   
-  // 初始化WiFi连接
-  Serial.println("📡 连接WiFi...");
+  // WiFi连接
   WiFi.begin(ssid, password);
   
   int wifi_attempts = 0;
@@ -45,9 +44,9 @@ void setup() {
   }
   
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("\n✅ WiFi连接成功: %s\n", WiFi.localIP().toString().c_str());
+    Serial.printf("\n✅ WiFi已连接: %s\n", WiFi.localIP().toString().c_str());
   } else {
-    Serial.println("\n⚠️ WiFi连接失败，仅支持拍照保存功能");
+    Serial.println("\n⚠️ WiFi连接失败");
   }
   
   // 初始化PSRAM管理器 - 新的简洁系统
@@ -136,7 +135,7 @@ void loop() {
       buttonPressed = true;
       processing_photo = true;
       
-      Serial.println("🔘 按钮按下，开始处理...");
+      Serial.println("🔘 开始处理...");
       
       // 生成文件名
       char filename[32];
@@ -145,11 +144,10 @@ void loop() {
       // 核心处理 - 一个函数搞定所有事情
       String speechResult = "";
       
-      // 语音识别（如果WiFi可用）
+      // 语音识别
       if (WiFi.status() == WL_CONNECTED) {
-        Serial.println("🎤 开始语音识别...");
         speechResult = speech_use();
-        Serial.printf("🎤 语音识别结果: %s\n", speechResult.c_str());
+        Serial.printf("🗣️  识别: %s\n", speechResult.c_str());
       }
       
       // 拍照和分析 - 使用新的简洁系统
@@ -162,7 +160,7 @@ void loop() {
         analysisResult = g_photo_processor.capture_and_analyze("请描述这张图片中的内容", true, filename);
       }
       
-      Serial.printf("🤖 分析结果: %s\n", analysisResult.c_str());
+      Serial.printf("📷 结果: %s\n", analysisResult.c_str());
       
       // TTS播报结果（通过串口输出，TTS模块会处理）
       if (analysisResult.length() > 0 && analysisResult != "分析失败") {
