@@ -1,0 +1,250 @@
+#include "baidu.h"
+
+// 百度WebSocket实时语音识别配置
+#define BAIDU_WS_URL "wss://vop.baidu.com/realtime_asr"
+#define BAIDU_APP_ID 7068001  // 你的AppID (正确)
+// ⚠️  WebSocket API需要的是API Key，不是access token！
+#define BAIDU_API_KEY "0LQtyd8TpycEs0vVOVXhaCDn"  // 格式类似: UA4oPSxxxxkGOuFbb6
+#define BAIDU_DEV_PID 15372   // 中文普通话加强标点
+#define BAIDU_CUID "ESP32_XIAO_SENSE"
+
+// I2S音频配置（优化后的参数）
+#define I2S_PORT I2S_NUM_0
+#define SAMPLE_RATE 16000
+#define SAMPLE_BITS 16
+#define AUDIO_FRAME_SIZE 2560     // 160ms = 2560样本 = 5120字节
+#define FRAME_DURATION_MS 160     // 百度推荐的帧间隔
+
+// DMA缓冲区配置（小而高效）
+#define I2S_DMA_BUF_COUNT 2
+#define I2S_DMA_BUF_LEN 512
+
+// 全局实例
+BaiduStreamASR baidu_asr;
+static bool debug_enabled = false;
+
+//=============================================================================
+// BaiduStreamASR类实现
+//=============================================================================
+
+BaiduStreamASR::BaiduStreamASR() {
+  current_state = WS_DISCONNECTED;
+  memset(&audio_stream, 0, sizeof(audio_stream));
+  memset(&last_result, 0, sizeof(last_result));
+  latest_result = "";
+}
+
+bool BaiduStreamASR::init() {
+  Serial.println("🎤 初始化WebSocket流式语音识别系统...");
+  
+  // I2S配置（针对XIAO ESP32S3 Sense优化）
+  i2s_config_t i2s_config = {
+    .mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX | I2S_MODE_PDM),
+    .sample_rate = SAMPLE_RATE,
+    .bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT,
+    .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT,
+    .communication_format = I2S_COMM_FORMAT_I2S,
+    .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
+    .dma_buf_count = I2S_DMA_BUF_COUNT,
+    .dma_buf_len = I2S_DMA_BUF_LEN,
+    .use_apll = true,
+    .tx_desc_auto_clear = false,
+    .fixed_mclk = 0
+  };
+  
+  // I2S引脚配置（XIAO ESP32S3 Sense）
+  i2s_pin_config_t pin_config = {
+    .bck_io_num = I2S_PIN_NO_CHANGE,
+    .ws_io_num = 42,                // 时钟引脚
+    .data_out_num = I2S_PIN_NO_CHANGE,
+    .data_in_num = 41               // 数据引脚
+  };
+  
+  // 安装I2S驱动
+  esp_err_t result = i2s_driver_install(I2S_PORT, &i2s_config, 0, NULL);
+  if (result != ESP_OK) {
+    Serial.printf("❌ I2S驱动安装失败: %d\n", result);
+    return false;
+  }
+  
+  // 设置引脚
+  result = i2s_set_pin(I2S_PORT, &pin_config);
+  if (result != ESP_OK) {
+    Serial.printf("❌ I2S引脚设置失败: %d\n", result);
+    return false;
+  }
+  
+  // 清空DMA缓冲区
+  i2s_zero_dma_buffer(I2S_PORT);
+  
+  // 初始化音频流缓冲区
+  memset(&audio_stream, 0, sizeof(audio_stream));
+  
+  Serial.printf("✅ I2S初始化完成 - 内存使用: %d bytes\n", sizeof(audio_stream));
+  Serial.printf("📊 可用内存: %d bytes (节省了 %d bytes)\n", 
+                ESP.getFreeHeap(), 160000 - sizeof(audio_stream));
+  
+  return true;
+}
+
+bool BaiduStreamASR::connect() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("❌ WiFi未连接");
+    return false;
+  }
+  
+  Serial.printf("📡 WiFi状态: 已连接，IP: %s\n", WiFi.localIP().toString().c_str());
+  Serial.printf("🔗 信号强度: %d dBm\n", WiFi.RSSI());
+  
+  // 生成唯一的会话ID
+  String session_id = String(WiFi.macAddress()) + "-" + String(millis());
+  session_id.replace(":", "");
+  
+  // 使用demo的分离参数方式
+  const char* ws_host = "vop.baidu.com";
+  const uint16_t ws_port = 443;  // HTTPS默认端口
+  String ws_path = "/realtime_asr?sn=" + session_id;
+  
+  Serial.printf("🌐 连接WebSocket: %s:%d%s\n", ws_host, ws_port, ws_path.c_str());
+  Serial.printf("🔑 使用AppID: %d\n", BAIDU_APP_ID);
+  current_state = WS_CONNECTING;
+  
+  // 设置WebSocket回调（按照demo风格）
+  websocket.onMessage([this](WebsocketsMessage message) {
+    Serial.printf("📥 收到WebSocket消息: %s\n", message.data().c_str());
+    this->parseRecognitionResult(message.data());
+  });
+  
+  websocket.onEvent([this](WebsocketsEvent event, String data) {
+    Serial.printf("🔔 主WebSocket事件: %d, 数据: '%s'\n", (int)event, data.c_str());
+    
+    if (event == WebsocketsEvent::ConnectionOpened) {
+      Serial.println("🎉 主WebSocket连接已打开!");
+      current_state = WS_CONNECTED;
+      
+      // 连接成功后立即发送START帧
+      Serial.println("📤 准备发送主START帧...");
+      if (sendStartFrame()) {
+        Serial.println("📤 主START帧发送成功");
+        current_state = WS_STREAMING;  // 更新状态为流式传输
+      } else {
+        Serial.println("❌ 主START帧发送失败");
+        current_state = WS_ERROR;
+      }
+    } else if (event == WebsocketsEvent::ConnectionClosed) {
+      Serial.printf("🔌 主WebSocket连接已关闭: '%s'\n", data.c_str());
+      Serial.println("💡 主连接关闭可能原因:");
+      Serial.println("   1. 百度服务器拒绝ESP32 User-Agent");
+      Serial.println("   2. 认证失败（AppID/API Key问题）");
+      Serial.println("   3. SSL协议不兼容");
+      Serial.println("   4. 需要特殊的握手参数");
+      current_state = WS_DISCONNECTED;
+    }
+  });
+  
+  // 配置SSL（禁用证书验证以解决连接问题）
+  websocket.setInsecure();
+  
+  // 尝试更简单的头信息（可能百度拒绝复杂的User-Agent）
+  websocket.addHeader("User-Agent", "baidu-asr-client/1.0");
+  
+  // 连接WebSocket
+  Serial.printf("🔐 正在建立SSL连接...\n");
+  Serial.printf("📊 可用堆内存: %d bytes\n", ESP.getFreeHeap());
+  
+  // 尝试连接（使用demo的方式）
+  Serial.println("🔄 正在尝试WebSocket连接...");
+  bool connected = websocket.connect(ws_host, ws_port, ws_path.c_str());
+  if (!connected) {
+    Serial.println("❌ WebSocket连接失败 - connect()立即返回false");
+    Serial.println("🔍 详细诊断:");
+    Serial.printf("   - Host: %s\n", ws_host);
+    Serial.printf("   - Port: %d\n", ws_port);
+    Serial.printf("   - Path: %s\n", ws_path.c_str());
+    Serial.printf("   - AppID: %d\n", BAIDU_APP_ID);
+    Serial.printf("   - API Key: %s (长度: %d)\n", BAIDU_API_KEY, strlen(BAIDU_API_KEY));
+    Serial.printf("   - WiFi信号: %d dBm (%s)\n", WiFi.RSSI(), 
+                  WiFi.RSSI() > -50 ? "优秀" : WiFi.RSSI() > -70 ? "良好" : "较弱");
+    Serial.printf("   - 可用内存: %d bytes\n", ESP.getFreeHeap());
+    Serial.printf("   - 本地IP: %s\n", WiFi.localIP().toString().c_str());
+    
+    Serial.println("💡 已使用demo的连接方式，如果仍失败可能原因:");
+    Serial.println("   1. 百度服务器拒绝ESP32连接");
+    Serial.println("   2. 需要特殊的WebSocket子协议");
+    Serial.println("   3. SSL证书验证问题");
+    Serial.println("   4. 需要特殊的认证头");
+    
+    current_state = WS_ERROR;
+    return false;
+  }
+  
+  Serial.println("✅ WebSocket连接建立，等待握手完成...");
+  
+  // 等待连接确认（最多3秒）
+  unsigned long start = millis();
+  while (current_state == WS_CONNECTING && millis() - start < 3000) {
+    websocket.poll();
+    delay(10);
+  }
+  
+  if (current_state == WS_CONNECTED) {
+    Serial.println("🎉 WebSocket握手成功！");
+    return true;
+  } else {
+    Serial.printf("❌ WebSocket握手超时，当前状态: %d\n", current_state);
+    current_state = WS_ERROR;
+    return false;
+  }
+}
+
+// onConnectionOpened函数已移至事件回调中
+
+bool BaiduStreamASR::sendStartFrame() {
+  // 构建START帧JSON（严格按照百度文档格式）
+  DynamicJsonDocument start_frame(512);
+  start_frame["type"] = "START";
+  
+  JsonObject data = start_frame.createNestedObject("data");
+  data["appid"] = BAIDU_APP_ID;
+  data["appkey"] = BAIDU_API_KEY;
+  data["dev_pid"] = BAIDU_DEV_PID;
+  data["cuid"] = BAIDU_CUID;
+  data["format"] = "pcm";
+  data["sample"] = SAMPLE_RATE;
+  
+  String json_str;
+  serializeJson(start_frame, json_str);
+  
+  // 总是显示START帧内容用于调试
+  Serial.printf("📤 发送START帧: %s\n", json_str.c_str());
+  Serial.printf("🔍 帧大小: %d 字节\n", json_str.length());
+  
+  // 检查WebSocket是否可用
+  if (!websocket.available()) {
+    Serial.println("❌ WebSocket不可用，无法发送START帧");
+    return false;
+  }
+  
+  bool sent = websocket.send(json_str);
+  if (sent) {
+    Serial.println("📤 START帧发送到网络成功");
+  } else {
+    Serial.println("❌ START帧网络发送失败");
+  }
+  
+  return sent;
+}
+
+bool BaiduStreamASR::startRecording() {
+  if (current_state != WS_CONNECTED) {
+    Serial.println("❌ WebSocket未连接，无法开始录音");
+    return false;
+  }
+  
+  Serial.println("🎤 开始实时录音识别...");
+  current_state = WS_STREAMING;
+  
+  // 重置音频缓冲区
+  memset(&audio_stream, 0, sizeof(audio_stream));
+  audio_stream.last_send = millis();
+  
