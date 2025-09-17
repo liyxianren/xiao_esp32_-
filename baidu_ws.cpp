@@ -397,7 +397,8 @@ String speech_use_websocket() {
         return speech_use_http();
     }
     
-    Serial.println("🎤 开始实时音频流传输（160ms分块）...");
+    Serial.println("🎤 开始实时音频流传输...");
+    Serial.println("💡 注意：总时长包含I2S录音(较慢) + WebSocket传输 + 百度识别处理");
     
     // 🔧 添加实时音频保存到SD卡
     String debug_filename = "/realtime_debug_" + String(random(10000, 99999)) + ".wav";
@@ -433,12 +434,12 @@ String speech_use_websocket() {
     int chunks_sent = 0;
     size_t total_audio_bytes = 0;
     
-    // 流式录音和发送（关键创新）
-    for (int chunk = 0; chunk < 20; chunk++) { // 最多20个块（3.2秒）
+    // 🔧 优化：减少录音时间，提高响应速度
+    for (int chunk = 0; chunk < 15; chunk++) { // 减少到15个块（约2.4秒）
         memset(chunk_buffer, 0, sizeof(chunk_buffer));
         
         size_t bytes_read = 0;
-        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 100);
+        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 200); // 增加超时到200ms
         
         if (result == ESP_OK && bytes_read > 0) {
             // 🔧 关键修复：PDM数据格式转换
@@ -491,7 +492,7 @@ String speech_use_websocket() {
             // 发送转换后的PCM数据
             if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
                 chunks_sent++;
-                Serial.printf("📤 发送音频块 %d/%d (%d bytes, %d samples)\n", chunks_sent, 20, bytes_read, samples);
+                Serial.printf("📤 发送音频块 %d/15 (%d bytes, %d samples)\n", chunks_sent, bytes_read, samples);
                 
             // 🔄 关键修复：主动处理WebSocket消息
             ws_asr.poll_messages();  // 让WebSocket客户端处理接收到的消息
@@ -510,7 +511,8 @@ String speech_use_websocket() {
             break;
         }
         
-        delay(WS_CHUNK_MS); // 160ms间隔
+        // 🔧 性能优化：去除不必要的延时，I2S读取本身已经有足够延时
+        // delay(WS_CHUNK_MS); // 原160ms延时已移除，加快处理速度
     }
     
     // 发送FINISH帧
@@ -534,8 +536,8 @@ String speech_use_websocket() {
     }
     
     unsigned long total_time = millis() - stream_start;
-    Serial.printf("⏱️ WebSocket识别总耗时: %lu ms\n", total_time);
-    Serial.printf("📊 发送音频块数: %d\n", chunks_sent);
+    Serial.printf("⏱️ WebSocket整个流程耗时: %lu ms (包含I2S录音+传输+识别)\n", total_time);
+    Serial.printf("📊 实际发送音频块数: %d/15 (约 %.1f秒音频)\n", chunks_sent, chunks_sent * 0.16f);
     
     // 🔧 完成WAV文件保存并更新文件头
     if (save_debug_audio && debug_file) {
