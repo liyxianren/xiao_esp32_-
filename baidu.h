@@ -6,6 +6,9 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include "driver/i2s.h"
+#include "FS.h"
+#include "SD.h"
+#include "SPI.h"
 
 // 简化的HTTP语音识别系统
 // 保留内存优化成果，移除复杂的WebSocket架构
