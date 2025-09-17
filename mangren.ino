@@ -103,11 +103,20 @@ void loop() {
     } else if (command.equalsIgnoreCase("status")) {
       Serial.println("📊 显示系统状态...");
       g_photo_processor.print_status();
+    } else if (command.equalsIgnoreCase("wstest")) {
+      Serial.println("🧪 开始WebSocket协议测试...");
+      String result = speech_use_websocket_test();
+      if (result.length() > 0) {
+        Serial.printf("✅ WebSocket测试结果: %s\n", result.c_str());
+      } else {
+        Serial.println("❌ WebSocket测试无响应");
+      }
     } else if (command.equalsIgnoreCase("help")) {
       Serial.println("📋 可用串口命令:");
       Serial.println("   list/ls    - 显示SD卡文件列表");
       Serial.println("   clean      - 清理旧备份文件");
       Serial.println("   status     - 显示系统状态");
+      Serial.println("   wstest     - WebSocket协议测试（合成音频）");
       Serial.println("   help       - 显示此帮助信息");
     } else if (command.length() > 0) {
       Serial.printf("❓ 未知命令: %s (输入 help 查看可用命令)\n", command.c_str());

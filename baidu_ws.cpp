@@ -1,4 +1,5 @@
 #include "baidu.h"
+#include <math.h>
 
 // 全局变量定义
 HTTPClient http_client;
@@ -278,6 +279,90 @@ void speechinit() {
     
     audio_system_initialized = true;
     Serial.println("✅ 双模式语音识别系统初始化完成");
+}
+
+// 🧪 WebSocket测试模式 - 使用固定测试音频验证协议
+String speech_use_websocket_test() {
+    Serial.println("🧪 启动WebSocket测试模式（使用固定音频数据）...");
+    
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("❌ WiFi未连接");
+        return "WiFi未连接";
+    }
+    
+    // 连接到百度WebSocket服务器
+    if (!ws_asr.connect_to_baidu()) {
+        Serial.println("❌ WebSocket连接失败");
+        return "";
+    }
+    
+    // 发送START帧
+    if (!ws_asr.send_start_frame()) {
+        Serial.println("❌ START帧发送失败");
+        ws_asr.disconnect();
+        return "";
+    }
+    
+    Serial.println("🎵 发送测试音频数据（模拟"你好"）...");
+    
+    // 🔧 使用简单的测试音频：低频正弦波模拟语音
+    uint16_t test_audio[WS_CHUNK_SAMPLES];
+    unsigned long stream_start = millis();
+    int chunks_sent = 0;
+    
+    // 发送10个音频块（1.6秒音频）
+    for (int chunk = 0; chunk < 10; chunk++) {
+        // 生成测试音频：500Hz正弦波（模拟语音频率）
+        for (int i = 0; i < WS_CHUNK_SAMPLES; i++) {
+            float t = (float)(chunk * WS_CHUNK_SAMPLES + i) / SAMPLE_RATE;
+            float freq = 500 + 200 * sin(2 * 3.14159 * 2 * t); // 频率变化模拟语调
+            int16_t sample = (int16_t)(4096 * sin(2 * 3.14159 * freq * t));
+            test_audio[i] = sample;
+        }
+        
+        if (ws_asr.send_audio_frame((uint8_t*)test_audio, WS_CHUNK_BYTES)) {
+            chunks_sent++;
+            Serial.printf("📤 测试音频块 %d/10 (%d bytes)\n", chunks_sent, WS_CHUNK_BYTES);
+            
+            // 🔄 检查实时识别结果
+            String current_result = ws_asr.get_latest_result();
+            if (current_result.length() > 0) {
+                Serial.printf("🔄 实时结果: %s\n", current_result.c_str());
+            }
+        }
+        
+        delay(WS_CHUNK_MS); // 160ms间隔
+    }
+    
+    // 发送FINISH帧
+    ws_asr.send_finish_frame();
+    
+    // 等待最终结果
+    Serial.println("⏳ 等待最终识别结果...");
+    String final_result = "";
+    unsigned long wait_start = millis();
+    
+    while ((millis() - wait_start) < 3000) { // 等待3秒
+        String current_result = ws_asr.get_latest_result();
+        if (current_result != final_result && current_result.length() > 0) {
+            final_result = current_result;
+            Serial.printf("🎯 识别结果: %s\n", final_result.c_str());
+        }
+        delay(100);
+    }
+    
+    unsigned long total_time = millis() - stream_start;
+    Serial.printf("⏱️ 测试总耗时: %lu ms\n", total_time);
+    
+    ws_asr.disconnect();
+    
+    if (final_result.length() > 0) {
+        Serial.println("✅ WebSocket协议测试成功！");
+        return final_result;
+    } else {
+        Serial.println("❌ 测试音频无识别结果，可能需要真实语音");
+        return "";
+    }
 }
 
 // 🚀 WebSocket实时识别（主要方案）

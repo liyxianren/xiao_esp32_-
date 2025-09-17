@@ -40,11 +40,12 @@ public:
 };
 
 // 双模式API函数
-void speechinit();                     // 初始化语音识别系统（HTTP+WebSocket）
-String speech_use_websocket();        // 🚀 WebSocket实时识别（主要方案）
-String speech_use_http();             // 📡 HTTP识别（备用方案）
-String speech_use();                  // 智能选择最佳方案
-void save_wav_file(const char* mode); // 保存WAV文件（调试用）
+void speechinit();                         // 初始化语音识别系统（HTTP+WebSocket）
+String speech_use_websocket_test();       // 🧪 WebSocket协议测试（合成音频）
+String speech_use_websocket();            // 🚀 WebSocket实时识别（主要方案）
+String speech_use_http();                 // 📡 HTTP识别（备用方案）
+String speech_use();                      // 智能选择最佳方案
+void save_wav_file(const char* mode);     // 保存WAV文件（调试用）
 
 // 全局变量声明
 extern HTTPClient http_client;
