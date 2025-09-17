@@ -27,6 +27,10 @@ bool processing_photo = false;
 unsigned long last_cleanup_time = 0;
 const unsigned long CLEANUP_INTERVAL = 1800000; // 30分钟 = 1800000毫秒
 
+// 串口测试模式
+bool serial_test_mode = false;
+unsigned long last_test_time = 0;
+
 
 
 void setup() {
@@ -110,13 +114,27 @@ void loop() {
       } else {
         Serial.println("❌ WebSocket测试无响应");
       }
+    } else if (command.equalsIgnoreCase("testserial")) {
+      Serial.println("🔧 启动串口测试模式 - 持续发送'test'");
+      Serial.println("💡 输入'stop'命令停止测试");
+      serial_test_mode = true;
+      last_test_time = 0;
+    } else if (command.equalsIgnoreCase("stop")) {
+      if (serial_test_mode) {
+        Serial.println("⏹️ 串口测试模式已停止");
+        serial_test_mode = false;
+      } else {
+        Serial.println("ℹ️ 串口测试模式未运行");
+      }
     } else if (command.equalsIgnoreCase("help")) {
       Serial.println("📋 可用串口命令:");
-      Serial.println("   list/ls    - 显示SD卡文件列表");
-      Serial.println("   clean      - 清理旧备份文件");
-      Serial.println("   status     - 显示系统状态");
-      Serial.println("   wstest     - WebSocket协议测试（合成音频）");
-      Serial.println("   help       - 显示此帮助信息");
+      Serial.println("   list/ls      - 显示SD卡文件列表");
+      Serial.println("   clean        - 清理旧备份文件");
+      Serial.println("   status       - 显示系统状态");
+      Serial.println("   wstest       - WebSocket协议测试（合成音频）");
+      Serial.println("   testserial   - 启动串口测试模式");
+      Serial.println("   stop         - 停止串口测试模式");
+      Serial.println("   help         - 显示此帮助信息");
     } else if (command.length() > 0) {
       Serial.printf("❓ 未知命令: %s (输入 help 查看可用命令)\n", command.c_str());
     }
@@ -193,6 +211,14 @@ void loop() {
     Serial.println("⏰ 定期清理旧备份文件...");
     g_photo_processor.cleanup_old_backups();
     last_cleanup_time = current_time;
+  }
+  
+  // 串口测试模式 - 持续发送"test"
+  if (serial_test_mode) {
+    if (current_time - last_test_time >= 500) { // 每500ms发送一次，测试更明显
+      Serial.println("test");
+      last_test_time = current_time;
+    }
   }
   
   // 简单循环延时
