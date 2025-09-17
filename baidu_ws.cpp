@@ -17,9 +17,9 @@ BaiduWebSocketASR ws_asr;
 #define WS_CHUNK_SAMPLES (SAMPLE_RATE * WS_CHUNK_MS / 1000)  // 2560样本
 #define WS_CHUNK_BYTES (WS_CHUNK_SAMPLES * 2)  // 5120字节
 
-// 🔧 平衡的DMA配置 - 性能与稳定性兼顾
-#define I2S_DMA_BUF_COUNT 6        // 适中的缓冲区数量
-#define I2S_DMA_BUF_LEN 1536       // 适中的缓冲区大小
+// 🛡️ ESP32兼容的DMA配置 - 符合硬件限制
+#define I2S_DMA_BUF_COUNT 8        // 增加缓冲区数量补偿单个缓冲区限制
+#define I2S_DMA_BUF_LEN 1024       // ESP32最大允许值（硬件限制）
 
 // 动态音频缓冲区
 static uint16_t* audio_buffer = nullptr;
@@ -259,26 +259,34 @@ void speechinit() {
     esp_err_t result = i2s_driver_install(I2S_PORT, &i2s_config, 0, NULL);
     if (result != ESP_OK) {
         Serial.printf("❌ I2S驱动安装失败: %d\n", result);
+        Serial.println("💡 可能原因：DMA缓冲区配置超出硬件限制");
+        Serial.printf("📊 当前配置：%d个缓冲区 × %d字节 = %d KB\n", 
+                     I2S_DMA_BUF_COUNT, I2S_DMA_BUF_LEN, 
+                     (I2S_DMA_BUF_COUNT * I2S_DMA_BUF_LEN) / 1024);
+        Serial.println("⚠️ WebSocket语音识别不可用，系统将仅支持HTTP备用方案");
+        audio_system_initialized = false;
         return;
     }
     
     result = i2s_set_pin(I2S_PORT, &pin_config);
     if (result != ESP_OK) {
         Serial.printf("❌ I2S引脚配置失败: %d\n", result);
+        audio_system_initialized = false;
         return;
     }
     
     result = i2s_zero_dma_buffer(I2S_PORT);
     if (result != ESP_OK) {
         Serial.printf("❌ I2S DMA缓冲区清零失败: %d\n", result);
+        audio_system_initialized = false;
         return;
     }
     
-    // 初始化WebSocket系统
+    // 只有I2S初始化成功才初始化WebSocket系统
     ws_asr.init();
     
     audio_system_initialized = true;
-    Serial.println("✅ 双模式语音识别系统初始化完成");
+    Serial.println("✅ 双模式语音识别系统初始化完成（I2S + WebSocket就绪）");
 }
 
 // 🧪 WebSocket测试模式 - 使用固定测试音频验证协议
@@ -375,6 +383,13 @@ String speech_use_websocket() {
     if (WiFi.status() != WL_CONNECTED) {
         Serial.println("❌ WiFi未连接");
         return "WiFi未连接";
+    }
+    
+    // 🛡️ 关键安全检查：确保I2S系统已正确初始化
+    if (!audio_system_initialized) {
+        Serial.println("❌ I2S音频系统未初始化，WebSocket识别不可用");
+        Serial.println("💡 请检查I2S初始化日志，或使用HTTP备用方案");
+        return "I2S系统未就绪";
     }
     
     // 连接到百度WebSocket服务器
@@ -725,6 +740,12 @@ String speech_use_http() {
 // 智能选择最佳方案
 String speech_use() {
     Serial.println("🎯 智能选择语音识别方案...");
+    
+    // 🛡️ 智能方案选择：如果I2S未就绪，直接使用HTTP备用方案
+    if (!audio_system_initialized) {
+        Serial.println("💡 I2S音频系统未就绪，直接使用HTTP备用方案");
+        return speech_use_http();
+    }
     
     // 优先尝试WebSocket实时识别
     String result = speech_use_websocket();
