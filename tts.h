@@ -25,7 +25,6 @@ enum TTSStatus {
   TTS_SENDING,
   TTS_ERROR
 };
--
 
 /**
  * TTS模块初始化
