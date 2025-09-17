@@ -12,10 +12,10 @@ BaiduWebSocketASR ws_asr;
 #define AUDIO_RECORD_TIME 3        // HTTP备用方案录音时长
 #define AUDIO_DATA_LEN (SAMPLE_RATE * AUDIO_RECORD_TIME)  // 48000样本
 
-// WebSocket音频分块配置（关键优化）
-#define WS_CHUNK_MS 160            // 160ms音频块
-#define WS_CHUNK_SAMPLES (SAMPLE_RATE * WS_CHUNK_MS / 1000)  // 2560样本
-#define WS_CHUNK_BYTES (WS_CHUNK_SAMPLES * 2)  // 5120字节
+// 🚀 WebSocket音频分块配置（性能优化：减小块降低I2S等待）
+#define WS_CHUNK_MS 100            // 100ms音频块（减少I2S单次读取压力）
+#define WS_CHUNK_SAMPLES (SAMPLE_RATE * WS_CHUNK_MS / 1000)  // 1600样本  
+#define WS_CHUNK_BYTES (WS_CHUNK_SAMPLES * 2)  // 3200字节
 
 // 🛡️ ESP32兼容的DMA配置 - 符合硬件限制
 #define I2S_DMA_BUF_COUNT 8        // 增加缓冲区数量补偿单个缓冲区限制
@@ -450,13 +450,13 @@ String speech_use_websocket() {
         long amplitude_sum = 0;
         int total_samples = 0;
     
-    // 🔧 调整录音时长为5秒，提供更充分的语音输入时间
-    for (int chunk = 0; chunk < 32; chunk++) { // 32个块（约5.1秒）
+    // 🚀 性能优化：减小块大小，增加块数量（总时长仍为5秒）
+    for (int chunk = 0; chunk < 50; chunk++) { // 50个块 × 100ms = 5.0秒
         memset(chunk_buffer, 0, sizeof(chunk_buffer));
         
         size_t bytes_read = 0;
         
-        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 50); // 🚀 优化超时到50ms，减少等待时间
+        esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 20); // 🚀 进一步优化超时到20ms，减少等待时间
         
         if (result == ESP_OK && bytes_read > 0 && chunk_buffer != nullptr) {
             // 🔧 关键修复：PDM数据格式转换
@@ -474,8 +474,8 @@ String speech_use_websocket() {
                     // 🚨 Linus式修复：去除1500的直流偏移（基于分析结果1472，取整数1500）
                     sample = (int16_t)raw_sample - 1500;
                     
-                    // 🔧 关键修复：启用音频增益放大，解决-3005"无有效语音"错误
-                    sample = sample * 3;  // 3倍放大，确保百度服务器能检测到语音信号
+                    // 🔧 关键修复：启用更强音频增益放大，解决-3005"无有效语音"错误
+                    sample = sample * 5;  // 5倍放大，确保百度服务器能检测到语音信号
                     
                     // 🛡️ 防止溢出：限制在int16_t范围内
                     if (sample > 32767) sample = 32767;
@@ -507,9 +507,9 @@ String speech_use_websocket() {
             // 发送音频数据
             if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
                 chunks_sent++;
-                // 只在关键进度点显示进度
-                if (chunks_sent % 8 == 0 || chunks_sent == 1) {
-                    Serial.printf("🎙️ 录音进度: %d%%\n", (chunks_sent * 100) / 32);
+                // 只在关键进度点显示进度（调整到50个块）
+                if (chunks_sent % 10 == 0 || chunks_sent == 1) {
+                    Serial.printf("🎙️ 录音进度: %d%%\n", (chunks_sent * 100) / 50);
                 }
                 
                 // 处理识别消息
@@ -546,20 +546,20 @@ String speech_use_websocket() {
         Serial.printf("   动态范围: %d\n", max_amplitude - min_amplitude);
         Serial.printf("   样本总数: %d\n", total_samples);
         
-        // 音频质量判断
-        if (avg_amplitude < 500) {
+        // 音频质量判断（基于5倍增益调整阈值）
+        if (avg_amplitude < 1000) {
             Serial.println("⚠️ 警告: 音频信号较弱，可能影响识别效果");
-        } else if (avg_amplitude > 5000) {
+        } else if (avg_amplitude > 8000) {
             Serial.println("✅ 音频信号强度良好");
         } else {
             Serial.println("💡 音频信号中等强度");
         }
         
-        // 🚀 简化性能报告（避免栈溢出）
+        // 🚀 简化性能报告（基于新的50块×100ms配置）
         unsigned long total_recording_time = millis() - stream_start;
-        Serial.printf("🚀 录音总耗时: %lu ms (理论: %d ms)\n", total_recording_time, 32 * 160);
+        Serial.printf("🚀 录音总耗时: %lu ms (理论: %d ms)\n", total_recording_time, 50 * 100);
         if (total_recording_time > 6000) {
-            Serial.println("⚠️ 录音时间偏长，DMA配置可能需要调整");
+            Serial.println("⚠️ 录音时间偏长，I2S读取存在延迟");
         } else {
             Serial.println("✅ 录音时间正常");
         }
