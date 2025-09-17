@@ -402,10 +402,53 @@ String speech_use_websocket() {
         esp_err_t result = i2s_read(I2S_PORT, chunk_buffer, WS_CHUNK_BYTES, &bytes_read, 100);
         
         if (result == ESP_OK && bytes_read > 0) {
-            // 立即发送音频块
-            if (ws_asr.send_audio_frame((uint8_t*)chunk_buffer, bytes_read)) {
+            // 🔧 关键修复：PDM数据格式转换
+            // ESP32 I2S PDM读取的数据需要转换为标准PCM格式
+            int16_t* pcm_buffer = (int16_t*)chunk_buffer;
+            size_t samples = bytes_read / sizeof(uint16_t);
+            
+            // 🔧 ESP32 PDM数据格式转换和调试
+            // 首次传输时显示原始数据样本
+            if (chunks_sent == 0) {
+                Serial.printf("🔍 原始I2S数据样本 (前8个):\n");
+                for (int i = 0; i < min(8, (int)samples); i++) {
+                    Serial.printf("   [%d]: 0x%04X (%d)\n", i, chunk_buffer[i], (int16_t)chunk_buffer[i]);
+                }
+            }
+            
+            // PDM数据处理：多种格式转换尝试
+            for (size_t i = 0; i < samples; i++) {
+                uint16_t raw_sample = chunk_buffer[i];
+                int16_t sample;
+                
+                // 🔧 方案1：直接转换（当前尝试）
+                sample = (int16_t)raw_sample;
+                
+                // 🔧 方案2：如果上面不工作，尝试位移（常见的ESP32 PDM问题）
+                // sample = (int16_t)(raw_sample >> 1);  // 右移1位
+                // sample = (int16_t)(raw_sample << 1);  // 左移1位
+                
+                // 🔧 方案3：如果还不工作，尝试字节交换（big-endian转little-endian）  
+                // sample = (int16_t)((raw_sample << 8) | (raw_sample >> 8));
+                
+                // 🔧 方案4：符号扩展处理
+                // if (sample > 0x7FFF) sample = sample - 0x10000;
+                
+                pcm_buffer[i] = sample;
+            }
+            
+            // 首次传输时显示转换后数据样本
+            if (chunks_sent == 0) {
+                Serial.printf("🔍 转换后PCM数据样本 (前8个):\n");
+                for (int i = 0; i < min(8, (int)samples); i++) {
+                    Serial.printf("   [%d]: %d\n", i, pcm_buffer[i]);
+                }
+            }
+            
+            // 发送转换后的PCM数据
+            if (ws_asr.send_audio_frame((uint8_t*)pcm_buffer, bytes_read)) {
                 chunks_sent++;
-                Serial.printf("📤 发送音频块 %d/%d (%d bytes)\n", chunks_sent, 20, bytes_read);
+                Serial.printf("📤 发送音频块 %d/%d (%d bytes, %d samples)\n", chunks_sent, 20, bytes_read, samples);
                 
                 // 🔄 实时检查识别结果
                 String current_result = ws_asr.get_latest_result();
