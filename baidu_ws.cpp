@@ -381,6 +381,17 @@ String speech_use_http() {
         return "";
     }
     
+    // 🔧 关键修复：确保音频缓冲区已分配
+    if (audio_buffer == nullptr) {
+        Serial.println("❌ 音频缓冲区未初始化，先初始化...");
+        audio_buffer = (uint16_t*)malloc(AUDIO_DATA_LEN * sizeof(uint16_t));
+        if (audio_buffer == nullptr) {
+            Serial.println("❌ 音频缓冲区分配失败");
+            return "";
+        }
+        Serial.printf("✅ 应急分配音频缓冲区: %d KB\n", (AUDIO_DATA_LEN * sizeof(uint16_t)) / 1024);
+    }
+    
     // 3秒录音采集
     Serial.printf("📊 开始采集，可用内存: %d bytes\n", ESP.getFreeHeap());
     Serial.printf("🎤 开始采集 %d 秒音频数据...\n", AUDIO_RECORD_TIME);
@@ -391,19 +402,31 @@ String speech_use_http() {
     size_t total_samples = 0;
     unsigned long start_time = millis();
     
-    // 采集音频数据
-    for (int i = 0; i < AUDIO_DATA_LEN; i += 512) {
+    // 🔧 修复：采集音频数据的安全版本
+    int samples_collected = 0;
+    while (samples_collected < AUDIO_DATA_LEN) {
+        size_t remaining_bytes = (AUDIO_DATA_LEN - samples_collected) * sizeof(uint16_t);
+        size_t bytes_to_read = (remaining_bytes < 1024) ? remaining_bytes : 1024;
         size_t bytes_read = 0;
-        esp_err_t result = i2s_read(I2S_PORT, &audio_buffer[i], 1024, &bytes_read, 100);
+        
+        esp_err_t result = i2s_read(I2S_PORT, &audio_buffer[samples_collected], bytes_to_read, &bytes_read, 100);
         
         if (result == ESP_OK && bytes_read > 0) {
-            total_samples += bytes_read / sizeof(uint16_t);
+            int samples_read = bytes_read / sizeof(uint16_t);
+            samples_collected += samples_read;
+            total_samples += samples_read;
         }
         
         // 显示进度
-        if (i % (AUDIO_DATA_LEN / 5) == 0) {
-            int progress = (i * 100) / AUDIO_DATA_LEN;
+        if (samples_collected % (AUDIO_DATA_LEN / 5) == 0) {
+            int progress = (samples_collected * 100) / AUDIO_DATA_LEN;
             Serial.printf("📈 录音进度: %d%%\n", progress);
+        }
+        
+        // 防止死循环
+        if (result != ESP_OK) {
+            Serial.printf("⚠️ I2S读取错误: %d, 已采集样本: %d\n", result, samples_collected);
+            break;
         }
     }
     
@@ -414,7 +437,14 @@ String speech_use_http() {
     Serial.println("🌐 发送音频数据到百度API...");
     
     // 使用极速版API (HTTP，避免SSL延迟)
-    String url = "http://vop.baidu.com/pro_api?dev_pid=80001&cuid=ESP32_XIAO&token=" + String("你的access_token");
+    String access_token = "请配置HTTP_ACCESS_TOKEN";  // 🔑 需要用Client ID + Client Secret获取
+    String url = "http://vop.baidu.com/pro_api?dev_pid=80001&cuid=ESP32_XIAO&token=" + access_token;
+    
+    if (access_token == "请配置HTTP_ACCESS_TOKEN") {
+        Serial.println("❌ HTTP access token未配置，无法使用HTTP备用方案");
+        Serial.println("💡 请在百度AI控制台获取access token，或使用WebSocket方案");
+        return "";
+    }
     
     http_client.begin(url);
     http_client.setTimeout(8000);  // 8秒超时
