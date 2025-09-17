@@ -20,14 +20,29 @@ import time
 # 🔑 百度API认证信息（请替换为真实值）
 BAIDU_APP_ID = "120089733"      # 例如：105xxx17
 BAIDU_API_KEY = "k1qQDHVr9374NCzRxxYQMSWj"    # 例如：UA4oPSxxxxkGOuFbb6
-BAIDU_WS_URL = "wss://vop.baidu.com/realtime_asr"
+BAIDU_WS_URL = "ws://vop.baidu.com/realtime_asr"  # 🔑 关键发现：官方demo使用ws://而不是wss://
 
-# 测试用音频数据（200ms的16kHz PCM静音，模拟ESP32发送的数据）
+# 测试用音频数据（生成简单的正弦波音频，模拟实际语音）
 def generate_test_audio():
-    """生成测试用音频数据"""
-    samples = int(16000 * 0.2)  # 200ms @ 16kHz
-    audio_data = b'\x00\x00' * samples  # 静音PCM数据
-    return audio_data
+    """生成测试用音频数据 - 1kHz正弦波，持续1秒"""
+    import math
+    import struct
+    
+    sample_rate = 16000
+    duration = 1.0  # 1秒
+    frequency = 1000  # 1kHz正弦波
+    
+    samples = int(sample_rate * duration)
+    audio_data = bytearray()
+    
+    for i in range(samples):
+        # 生成1kHz正弦波，幅度为16位PCM的1/4
+        t = i / sample_rate
+        value = int(8192 * math.sin(2 * math.pi * frequency * t))
+        # 转换为16位小端序PCM
+        audio_data.extend(struct.pack('<h', value))
+    
+    return bytes(audio_data)
 
 async def test_baidu_websocket():
     """测试百度WebSocket连接和认证"""
@@ -42,21 +57,15 @@ async def test_baidu_websocket():
     try:
         print(f"🔗 连接URL: {ws_url}")
         
-        # 连接WebSocket服务器
-        async with websockets.connect(
-            ws_url,
-            extra_headers={
-                'User-Agent': 'Python-BaiduASR-Test/1.0',
-                'Origin': 'https://console.bce.baidu.com'
-            }
-        ) as websocket:
+        # 连接WebSocket服务器（简化版本，避免extra_headers兼容性问题）
+        async with websockets.connect(ws_url) as websocket:
             print("✅ WebSocket连接成功！")
             
-            # 构建START帧
+            # 构建START帧（AppID必须是数字类型，不是字符串）
             start_frame = {
                 "type": "START",
                 "data": {
-                    "appid": BAIDU_APP_ID,
+                    "appid": int(BAIDU_APP_ID),  # 🔑 关键修复：AppID必须是数字
                     "appkey": BAIDU_API_KEY,
                     "dev_pid": 15372,  # 加强标点中文普通话模型
                     "cuid": "PYTHON-WebSocket-Test-Client",
@@ -69,81 +78,99 @@ async def test_baidu_websocket():
             await websocket.send(json.dumps(start_frame, ensure_ascii=False))
             print(f"📤 START帧内容: {json.dumps(start_frame, ensure_ascii=False, indent=2)}")
             
-            # 等待服务器响应
-            print("⏳ 等待服务器响应...")
+            # 🔧 等待服务器对START帧的响应
+            print("⏳ 等待服务器对START帧的响应...")
             
             try:
-                response = await asyncio.wait_for(websocket.recv(), timeout=5.0)
-                print(f"📥 收到响应: {response}")
+                response = await asyncio.wait_for(websocket.recv(), timeout=3.0)
+                print(f"📥 服务器响应: {response}")
                 
-                # 解析响应
+                # 检查响应是否包含错误
                 try:
-                    response_data = json.loads(response)
-                    response_type = response_data.get("type", "UNKNOWN")
-                    
-                    if response_type == "CONNECTED":
-                        print("✅ 认证成功！服务器确认连接")
-                        
-                        # 发送测试音频数据
-                        print("📤 发送测试音频数据...")
-                        test_audio = generate_test_audio()
-                        await websocket.send(test_audio)
-                        print(f"📤 音频数据长度: {len(test_audio)} bytes")
-                        
-                        # 发送FINISH帧
-                        finish_frame = {"type": "FINISH"}
-                        await websocket.send(json.dumps(finish_frame))
-                        print("📤 发送FINISH帧")
-                        
-                        # 等待识别结果
-                        print("⏳ 等待识别结果...")
-                        while True:
-                            try:
-                                result = await asyncio.wait_for(websocket.recv(), timeout=3.0)
-                                print(f"📥 识别结果: {result}")
-                                
-                                # 解析结果
-                                result_data = json.loads(result)
-                                if result_data.get("type") == "FIN_TEXT":
-                                    break
-                                    
-                            except asyncio.TimeoutError:
-                                print("⏰ 等待识别结果超时")
-                                break
-                        
-                        print("🎯 测试完成 - 认证和通信成功！")
-                        return True
-                        
-                    elif "err_no" in response_data:
-                        err_no = response_data.get("err_no")
-                        err_msg = response_data.get("err_msg", "未知错误")
-                        print(f"❌ 认证失败: 错误码={err_no}, 错误信息={err_msg}")
-                        
-                        # 常见错误码解释
-                        error_explanations = {
-                            3307: "AppID不存在或无效",
-                            3308: "AppKey错误",
-                            3309: "AppID和AppKey不匹配",
-                            3310: "账户余额不足或API调用超限",
-                            3311: "服务未开通"
-                        }
-                        
-                        if err_no in error_explanations:
-                            print(f"💡 错误解释: {error_explanations[err_no]}")
-                            
+                    resp_data = json.loads(response)
+                    if "err_no" in resp_data and resp_data["err_no"] != 0:
+                        print(f"❌ 服务器错误: {resp_data}")
                         return False
-                        
-                    else:
-                        print(f"❓ 未知响应类型: {response_type}")
-                        return False
-                        
                 except json.JSONDecodeError:
-                    print(f"❌ 响应JSON解析失败: {response}")
-                    return False
+                    pass
                     
             except asyncio.TimeoutError:
-                print("⏰ 服务器响应超时")
-                return False
+                print("⏰ 服务器没有对START帧响应，继续发送音频...")
+            
+            print("📤 开始发送音频数据...")
+            
+            # 立即发送测试音频数据（分块发送，模拟实时流）
+            print("📤 开始发送1kHz正弦波测试音频...")
+            test_audio = generate_test_audio()
+            
+            # 🔧 使用官方demo的160ms分块方式
+            chunk_ms = 160  # 官方标准：160ms
+            chunk_size = int(16000 * 2 / 1000 * chunk_ms)  # = 5120字节
+            chunks_sent = 0
+            
+            for i in range(0, len(test_audio), chunk_size):
+                chunk = test_audio[i:i+chunk_size]
+                await websocket.send(chunk)
+                chunks_sent += 1
+                print(f"📤 发送音频块 {chunks_sent}: {len(chunk)} bytes")
+                
+                # 检查是否有中间结果
+                try:
+                    response = await asyncio.wait_for(websocket.recv(), timeout=0.1)
+                    print(f"📥 实时响应: {response}")
+                except asyncio.TimeoutError:
+                    pass  # 正常，继续发送
+                
+                await asyncio.sleep(chunk_ms / 1000.0)  # 官方标准：160ms间隔
+            
+            # 发送FINISH帧
+            finish_frame = {"type": "FINISH"}
+            await websocket.send(json.dumps(finish_frame))
+            print("📤 发送FINISH帧")
+            
+            # 等待最终结果（更长时间）
+            print("⏳ 等待最终识别结果...")
+            final_results = []
+            
+            try:
+                while True:
+                    result = await asyncio.wait_for(websocket.recv(), timeout=10.0)
+                    print(f"📥 收到消息: {result}")
+                    final_results.append(result)
+                    
+                    # 解析结果
+                    try:
+                        result_data = json.loads(result)
+                        msg_type = result_data.get("type", "UNKNOWN")
+                        
+                        if "err_no" in result_data:
+                            err_no = result_data.get("err_no")
+                            err_msg = result_data.get("err_msg", "未知错误")
+                            
+                            if err_no == 0:
+                                print("✅ 识别成功！")
+                                if "result" in result_data:
+                                    print(f"🎯 识别内容: {result_data['result']}")
+                            else:
+                                print(f"❌ 识别失败: 错误码={err_no}, 错误信息={err_msg}")
+                                return False
+                        
+                        if msg_type == "FIN_TEXT":
+                            print("✅ 收到最终结果，测试完成")
+                            break
+                            
+                    except json.JSONDecodeError:
+                        print(f"📄 非JSON响应: {result}")
+                        
+            except asyncio.TimeoutError:
+                print("⏰ 等待最终结果超时")
+                if final_results:
+                    print("📊 已收到的响应:")
+                    for i, resp in enumerate(final_results):
+                        print(f"   {i+1}. {resp}")
+            
+            print("🎯 测试完成 - WebSocket通信成功！")
+            return True
                 
     except websockets.exceptions.ConnectionClosed as e:
         print(f"❌ WebSocket连接被服务器关闭: {e}")

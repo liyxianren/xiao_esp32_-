@@ -91,8 +91,7 @@ bool BaiduWebSocketASR::init() {
         }
     });
     
-    // 🔧 关键SSL配置优化
-    websocket.setInsecure(); // 暂时跳过证书验证，专注连接问题
+            // 🔧 关键发现：百度官方使用ws://，不需要SSL配置
     
     Serial.println("✅ WebSocket系统初始化完成");
     return true;
@@ -107,10 +106,11 @@ bool BaiduWebSocketASR::connect_to_baidu() {
     String ws_url = String(BAIDU_WS_URL) + "?sn=" + session_id;
     
     Serial.printf("🔗 连接URL: %s\n", ws_url.c_str());
+    Serial.println("🔧 使用ws://协议（官方标准），无需SSL握手");
     
     connect_start_time = millis();
     
-    // 🚀 关键修复：使用更兼容的连接方式
+    // 🚀 关键修复：ws://连接，无SSL开销
     bool success = websocket.connect(ws_url);
     
     unsigned long connect_duration = millis() - connect_start_time;
@@ -123,8 +123,8 @@ bool BaiduWebSocketASR::connect_to_baidu() {
         Serial.printf("❌ WebSocket连接失败，耗时: %lu ms\n", connect_duration);
         Serial.println("🔍 可能原因分析：");
         Serial.println("   1. 需要真实的AppID和APIKey（不是HTTP的access token）");
-        Serial.println("   2. 百度服务器可能需要特定的SSL配置");
-        Serial.println("   3. 网络防火墙阻止WebSocket连接");
+        Serial.println("   2. 网络连接问题或DNS解析失败");
+        Serial.println("   3. ESP32 WebSocket库兼容性问题");
         
         connected = false;
         return false;
@@ -141,10 +141,10 @@ bool BaiduWebSocketASR::send_start_frame() {
     DynamicJsonDocument start_frame(512);
     start_frame["type"] = "START";
     
-    JsonObject data = start_frame.createNestedObject("data");
-    data["appid"] = BAIDU_APP_ID;     // 🔑 关键：使用AppID而不是access token
-    data["appkey"] = BAIDU_API_KEY;   // 🔑 关键：使用APIKey
-    data["dev_pid"] = 15372;          // 加强标点中文普通话模型
+        JsonObject data = start_frame.createNestedObject("data");
+        data["appid"] = atoi(BAIDU_APP_ID);  // 🔑 关键修复：AppID必须是数字，不是字符串
+        data["appkey"] = BAIDU_API_KEY;      // 🔑 关键：使用APIKey
+        data["dev_pid"] = 15372;             // 加强标点中文普通话模型
     data["cuid"] = "ESP32-WebSocket-Client";
     data["format"] = "pcm";
     data["sample"] = 16000;

@@ -15,7 +15,7 @@
 // HTTP版本作为稳定备份
 
 // 百度WebSocket API认证信息（需要从控制台获取）
-#define BAIDU_WS_URL "wss://vop.baidu.com/realtime_asr"
+#define BAIDU_WS_URL "ws://vop.baidu.com/realtime_asr"  // 🔑 关键修复：官方demo使用ws://
 #define BAIDU_APP_ID "120089733"  // ←需要用户提供真实的AppID  
 #define BAIDU_API_KEY "k1qQDHVr9374NCzRxxYQMSWj" // ←需要用户提供真实的APIKey
 
