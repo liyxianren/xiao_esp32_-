@@ -7,7 +7,7 @@ HTTPClient http_client;
 #define I2S_PORT I2S_NUM_0
 #define SAMPLE_RATE 16000
 #define I2S_SAMPLE_BITS 16
-#define AUDIO_RECORD_TIME 5        // 5秒录音
+#define AUDIO_RECORD_TIME 3        // 3秒录音（极速版优化）
 #define AUDIO_DATA_LEN (SAMPLE_RATE * AUDIO_RECORD_TIME)  // 80000样本
 
 // 优化的DMA配置
@@ -34,7 +34,7 @@ void speechinit() {
       Serial.println("❌ 音频缓冲区分配失败");
       return;
     }
-    Serial.printf("📊 动态分配音频缓冲区: %d KB\n", (AUDIO_DATA_LEN * sizeof(uint16_t)) / 1024);
+    Serial.printf("📊 动态分配音频缓冲区: %d KB (极速版3秒优化)\n", (AUDIO_DATA_LEN * sizeof(uint16_t)) / 1024);
   }
   
   // ESP-IDF I2S配置（针对XIAO ESP32S3 Sense板载PDM麦克风优化）
@@ -165,10 +165,10 @@ String speech_use() {
   // 计算音频数据字节数
   size_t audio_bytes = AUDIO_DATA_LEN * sizeof(uint16_t);
   
-  // 使用你的access token构建URL
-  String url = "http://vop.baidu.com/server_api?dev_pid=1537&cuid=ESP32_Speech&token=24.eefe4b3b0840f70397d53b3dbb9841eb.2592000.1760605676.282335-118663895";
+  // 使用极速版API（2倍速度提升+15%准确率）
+  String url = "https://vop.baidu.com/pro_api?dev_pid=80001&cuid=ESP32_Speech&token=24.eefe4b3b0840f70397d53b3dbb9841eb.2592000.1760605676.282335-118663895";
   
-  http_client.setTimeout(15000);  // 15秒超时
+  http_client.setTimeout(8000);   // 8秒超时（极速版响应更快）
   
   if (!http_client.begin(url)) {
     Serial.println("❌ HTTP客户端初始化失败");
