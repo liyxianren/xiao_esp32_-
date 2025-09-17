@@ -7,7 +7,7 @@ HTTPClient http_client;
 #define I2S_PORT I2S_NUM_0
 #define SAMPLE_RATE 16000
 #define I2S_SAMPLE_BITS 16
-#define AUDIO_RECORD_TIME 3        // 3秒录音（极速版优化）
+#define AUDIO_RECORD_TIME 3        // 3秒录音（用户体验平衡）
 #define AUDIO_DATA_LEN (SAMPLE_RATE * AUDIO_RECORD_TIME)  // 80000样本
 
 // 优化的DMA配置
@@ -34,7 +34,7 @@ void speechinit() {
       Serial.println("❌ 音频缓冲区分配失败");
       return;
     }
-    Serial.printf("📊 动态分配音频缓冲区: %d KB (极速版3秒优化)\n", (AUDIO_DATA_LEN * sizeof(uint16_t)) / 1024);
+    Serial.printf("📊 动态分配音频缓冲区: %d KB (用户体验平衡3秒)\n", (AUDIO_DATA_LEN * sizeof(uint16_t)) / 1024);
   }
   
   // ESP-IDF I2S配置（针对XIAO ESP32S3 Sense板载PDM麦克风优化）
@@ -184,15 +184,27 @@ String speech_use() {
   // 设置请求头
   http_client.addHeader("Content-Type", "audio/pcm;rate=16000");
   http_client.addHeader("Accept", "application/json");
-  http_client.addHeader("User-Agent", "ESP32-ASR/1.0");
   
   // 发送PCM音频数据
   Serial.printf("📤 发送音频数据: %d 字节\n", audio_bytes);
+  Serial.printf("📊 传输速率估算: %.1f KB/s (基于96KB需要传输)\n", 96.0);
   Serial.printf("⏱️ 开始POST请求 (时刻: %lu ms)\n", millis());
+  
+  // 【网络传输优化】设置更激进的配置
+  http_client.setConnectTimeout(3000);  // 3秒连接超时
+  http_client.setUserAgent("ESP32-FastASR/1.0");
+  
+  // 尝试启用HTTP Keep-Alive（如果支持）
+  http_client.addHeader("Connection", "close");  // 强制关闭连接，避免复用问题
+  http_client.addHeader("Content-Length", String(audio_bytes));  // 明确指定长度
   
   unsigned long post_start = millis();
   int httpCode = http_client.POST((uint8_t*)audio_buffer, audio_bytes);
   unsigned long post_duration = millis() - post_start;
+  
+  // 分析传输速率
+  float actual_speed = (audio_bytes / 1024.0) / (post_duration / 1000.0);  // KB/s
+  Serial.printf("📊 实际传输速率: %.1f KB/s\n", actual_speed);
   
   String result = "识别失败";
   
