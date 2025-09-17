@@ -35,6 +35,7 @@ public:
     bool send_audio_frame(uint8_t* audio_data, size_t length);
     bool send_finish_frame();
     String get_latest_result();
+    void poll_messages();        // 🔑 主动处理WebSocket消息
     void disconnect();
     bool is_connected();
 };

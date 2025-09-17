@@ -16,7 +16,7 @@ import sys
 import const
 
 if len(sys.argv) < 2:
-    pcm_file = "16k-0.pcm"
+    pcm_file = "esp32_audio.pcm"  # 使用ESP32生成的音频文件
 else:
     pcm_file = sys.argv[1]
 

@@ -202,6 +202,13 @@ String BaiduWebSocketASR::get_latest_result() {
     return latest_result;
 }
 
+void BaiduWebSocketASR::poll_messages() {
+    // 🔑 关键修复：主动处理接收到的WebSocket消息
+    if (connected) {
+        websocket.poll();
+    }
+}
+
 void BaiduWebSocketASR::disconnect() {
     if (connected) {
         websocket.close();
@@ -343,6 +350,9 @@ String speech_use_websocket_test() {
     unsigned long wait_start = millis();
     
     while ((millis() - wait_start) < 3000) { // 等待3秒
+        // 🔑 主动处理WebSocket消息
+        ws_asr.poll_messages();
+        
         String current_result = ws_asr.get_latest_result();
         if (current_result != final_result && current_result.length() > 0) {
             final_result = current_result;
@@ -483,11 +493,14 @@ String speech_use_websocket() {
                 chunks_sent++;
                 Serial.printf("📤 发送音频块 %d/%d (%d bytes, %d samples)\n", chunks_sent, 20, bytes_read, samples);
                 
-                // 🔄 实时检查识别结果
-                String current_result = ws_asr.get_latest_result();
-                if (current_result.length() > 0) {
-                    Serial.printf("🔄 实时结果更新: %s\n", current_result.c_str());
-                }
+            // 🔄 关键修复：主动处理WebSocket消息
+            ws_asr.poll_messages();  // 让WebSocket客户端处理接收到的消息
+            
+            // 实时检查识别结果
+            String current_result = ws_asr.get_latest_result();
+            if (current_result.length() > 0) {
+                Serial.printf("🔄 实时结果更新: %s\n", current_result.c_str());
+            }
             }
         }
         
@@ -509,6 +522,9 @@ String speech_use_websocket() {
     String final_result = ws_asr.get_latest_result();
     
     while ((millis() - final_wait_start) < 2000) { // 等待2秒
+        // 🔑 关键修复：主动处理WebSocket消息
+        ws_asr.poll_messages();
+        
         String current_result = ws_asr.get_latest_result();
         if (current_result != final_result && current_result.length() > 0) {
             final_result = current_result;
