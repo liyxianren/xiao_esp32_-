@@ -1,0 +1,14 @@
+# Ignore Windows reserved name file accidentally created
+nul
+
+# Common Arduino/ESP32 build artifacts (if present)
+build/
+.pio/
+.vscode/
+*.bin
+*.elf
+*.map
+*.hex
+*.log
+__pycache__/
+*.pyc

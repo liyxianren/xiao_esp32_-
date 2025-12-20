@@ -1,0 +1,52 @@
+1.软硬件介绍
+1.1.硬件设备：硬件设备使用的XiaoEsp32-c8t6.特点：带联网和拍照功能，需要后期加装TTS模块。
+1.2.软件设备：代码编写：Cursor和Trae AI编程 编译软件:Arduino 串口工具
+
+整个代码流程：
+1.联网操作：联网主要涉及部分包含
+WiFi.mode（WIFI_STA）选择WIFI格式
+WiFi.begin(wifi名称，wifi密码) 连接wifi的操作
+WiFi.status() 当状态==WL_CONNECTED的时候证明WIFI已经链接
+
+2.串口初始化：让我们能看到MCU的打印
+Serail.begin(波特率:9600或115200)
+
+3.拍照：拍摄用户视角图片
+sprintf(filename, "/photo_%d.jpg", imageCount++);  生成文件名称例如/photo_2.jpg
+fb = esp_camera_fb_get(); 从相机中获取一针的图片，然后保存在缓冲区
+writeFile(SD, filename, fb->buf, fb->len);     保存照片到文件，其中包含了
+File file = fs.open(path, FILE_WRITE); 打开sd文件夹
+size_t written = file.write(data + bytesWritten, toWrite); 写入内容
+file.close(); 关闭
+4.语音识别：对用户输入的语音转文字·
+I2S协议：录音的专有协议
+timerStart(asr_timer); 定时器开始录音
+save_wav_file("SPEECH_TEST"); 把语音保存成一个WAV文件，并且保存在SD卡中
+  http_client.begin("https://vop.baidu.com/server_api");
+  http_client.addHeader("Content-Type", "application/json");
+  httpCode = http_client.POST(data_json);
+
+构建JSON包：  // 构造JSON - 使用较小块来拼接，避免溢出
+  String jsonHeader = "{\"format\":\"pcm\",\"rate\":16000,\"dev_pid\":1537,\"channel\":1,\"cuid\":\"666666\",\"token\":\"";
+  String jsonMiddle = "\",\"len\":";
+  String jsonLength = String(adc_data_len * 2);
+  String jsonSpeech = ",\"speech\":\"";
+  String jsonFooter = "\"}";
+result = jsonDoc["result"][0].as<String>();   获取识别结果
+
+5.豆包发送
+
+
+6.tts播报
+
+
+
+
+
+
+
+
+
+
+
+
